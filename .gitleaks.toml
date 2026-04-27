@@ -1,0 +1,23 @@
+# gitleaks config tuned for this project. Run locally with `gitleaks detect --no-git`.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key"
+regex = '''sk-ant-[A-Za-z0-9_\-]{20,}'''
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "supabase-service-role"
+description = "Supabase service-role JWT (heuristic)"
+regex = '''eyJ[A-Za-z0-9_\-]{20,}\.eyJ[A-Za-z0-9_\-]{40,}\.[A-Za-z0-9_\-]{20,}'''
+keywords = ["service_role", "supabase"]
+
+[allowlist]
+description = "Ignore example placeholders"
+paths = [
+  '''(.*?)\\.env\\.example$''',
+  '''README\\.md$''',
+]

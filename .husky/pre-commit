@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Lightweight local guard. Install hook with: `git config core.hooksPath .husky`.
+# Skip checks that require node_modules in CI (handled there).
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner || {
+    echo "gitleaks blocked the commit. Remove the secret or add an allowlist entry."
+    exit 1
+  }
+fi
+
+# Forbid `NEXT_PUBLIC_` prefix on any of the known server-only keys.
+if git diff --cached -U0 | grep -E '^\+.*NEXT_PUBLIC_(SUPABASE_SERVICE_ROLE_KEY|ANTHROPIC_API_KEY|UPSTASH_REDIS_REST_TOKEN)' >/dev/null; then
+  echo "Server-only secret cannot be exposed via NEXT_PUBLIC_ prefix."
+  exit 1
+fi
