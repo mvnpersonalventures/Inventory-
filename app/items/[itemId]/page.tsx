@@ -2,8 +2,6 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ItemForm } from "@/components/items/ItemForm";
 
-export const dynamic = "force-dynamic";
-
 export default async function ItemDetailPage({
   params,
 }: {
@@ -18,7 +16,7 @@ export default async function ItemDetailPage({
   if (!item) notFound();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Edit item</h1>
+      <h1>Edit item</h1>
       <ItemForm item={item} areas={areas ?? []} />
     </div>
   );

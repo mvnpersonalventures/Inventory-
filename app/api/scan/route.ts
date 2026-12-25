@@ -1,128 +1,54 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { createClient, getUser } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { ScanRequest } from "@/lib/schemas/api";
-import { requireHousehold } from "@/lib/household";
-import { getScanLimiter } from "@/lib/ratelimit";
-import { checkSpendCap } from "@/lib/spend-cap";
+import Anthropic from "@anthropic-ai/sdk";
+import { aiBlockedReason, recordUsage } from "@/lib/ai-guard";
+import { dbFail, fail, withBody } from "@/lib/api";
+import { serverEnv } from "@/lib/env.server";
 import { fetchPhotosForScan } from "@/lib/scan/photo-fetch";
-import { runScan } from "@/lib/scan/run";
+import { runScan, ScanError } from "@/lib/scan/run";
+import { ScanRequest } from "@/lib/schemas/api";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
-export async function POST(req: NextRequest) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function POST(req: Request) {
+  return withBody(req, ScanRequest, async ({ area_id, photo_paths }, { db, household, user }) => {
+    const householdId = household.household_id;
+    if (!photo_paths.every((p) => p.startsWith(`${householdId}/`))) return fail("Those photos aren't yours.", 403);
+    const blocked = await aiBlockedReason(householdId, user.id);
+    if (blocked) return fail(blocked.error, blocked.status);
 
-  const json = await req.json().catch(() => null);
-  const parsed = ScanRequest.safeParse(json);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid body", issues: parsed.error.flatten() }, { status: 400 });
-  }
-  const { area_id, photo_paths } = parsed.data;
+    const { data: area } = await db.from("areas").select("id").eq("id", area_id).eq("household_id", householdId).maybeSingle();
+    if (!area) return fail("That room no longer exists.", 404);
 
-  const household = await requireHousehold();
+    const { data: scan, error } = await db.from("scans")
+      .insert({ household_id: householdId, area_id, created_by: user.id, model: serverEnv().ANTHROPIC_MODEL, status: "pending" })
+      .select("id").single();
+    if (error) return dbFail(error);
 
-  // Per-user rate limit
-  const limiter = getScanLimiter();
-  if (limiter) {
-    const rl = await limiter.limit(`u:${user.id}`);
-    if (!rl.success) {
-      return NextResponse.json(
-        { error: "Rate limit exceeded", retry_after_ms: rl.reset - Date.now() },
-        { status: 429, headers: { "Retry-After": String(Math.ceil((rl.reset - Date.now()) / 1000)) } },
-      );
-    }
-  }
-
-  // Monthly spend cap
-  const cap = await checkSpendCap(household.household_id);
-  if (!cap.ok) {
-    return NextResponse.json(
-      { error: "Monthly AI spend cap reached", spent: cap.spent, cap: cap.cap },
-      { status: 402 },
-    );
-  }
-
-  // Verify the area belongs to this household (defense in depth)
-  const supabase = await createClient();
-  const { data: area } = await supabase.from("areas").select("id, household_id").eq("id", area_id).maybeSingle();
-  if (!area || area.household_id !== household.household_id) {
-    return NextResponse.json({ error: "Area not found" }, { status: 404 });
-  }
-
-  // Create scan row first so detections have a parent.
-  const { data: scanRow, error: scanErr } = await supabase
-    .from("scans")
-    .insert({
-      household_id: household.household_id,
-      area_id,
-      created_by: user.id,
-      model: process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-6",
-      status: "pending",
-    })
-    .select("id")
-    .single();
-  if (scanErr || !scanRow) {
-    return NextResponse.json({ error: scanErr?.message ?? "Failed to create scan" }, { status: 500 });
-  }
-
-  try {
-    const images = await fetchPhotosForScan(household.household_id, photo_paths);
-    const result = await runScan(images);
-
-    // persist photos + detections + usage via service role (bypasses RLS but
-    // we have already verified household membership).
+    // Service role from here: members can't write scan costs or raw output.
     const admin = createAdminClient();
-    await admin
-      .from("scan_photos")
-      .insert(photo_paths.map((p) => ({ scan_id: scanRow.id, storage_path: p })));
+    try {
+      const images = await fetchPhotosForScan(householdId, photo_paths);
+      const { items, raw } = await runScan(images, async (model, usage) => {
+        const cost_usd = await recordUsage({ householdId, userId: user.id, scanId: scan.id }, model, usage);
+        await admin.from("scans").update({ prompt_tokens: usage.input_tokens, completion_tokens: usage.output_tokens, cost_usd }).eq("id", scan.id);
+      });
+      await admin.from("scan_photos").insert(photo_paths.map((p) => ({ scan_id: scan.id, storage_path: p })));
+      await admin.from("scans").update({ raw_response: raw }).eq("id", scan.id);
+      if (items.length === 0) throw new ScanError("Couldn't spot any items. Try a closer, brighter photo.");
 
-    const detRows = result.detections.map((d) => ({
-      scan_id: scanRow.id,
-      name: d.name,
-      brand: d.brand ?? null,
-      quantity: d.quantity,
-      unit: d.unit,
-      expiration_date: d.expiration_date ?? null,
-      category_guess: d.category_guess ?? null,
-      confidence: d.confidence,
-      evidence: d.evidence ?? null,
-    }));
-    const { data: insertedDetections } = await admin
-      .from("scan_detections")
-      .insert(detRows)
-      .select("id, name, brand, quantity, unit, expiration_date, category_guess, confidence, evidence");
-
-    await admin.from("scans").update({
-      prompt_tokens: result.usage.prompt_tokens,
-      completion_tokens: result.usage.completion_tokens,
-      cache_read_tokens: result.usage.cache_read_tokens,
-      cost_usd: result.cost_usd,
-      raw_response: result.raw as never,
-    }).eq("id", scanRow.id);
-
-    await admin.from("usage_ledger").insert({
-      household_id: household.household_id,
-      user_id: user.id,
-      scan_id: scanRow.id,
-      model: result.model,
-      prompt_tokens: result.usage.prompt_tokens,
-      completion_tokens: result.usage.completion_tokens,
-      cache_read_tokens: result.usage.cache_read_tokens,
-      cost_usd: result.cost_usd,
-    });
-
-    return NextResponse.json({
-      scan_id: scanRow.id,
-      detections: insertedDetections ?? [],
-      cost_usd: result.cost_usd,
-    });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "Scan failed";
-    // mark the scan as discarded so it doesn't show up in "pending"
-    await supabase.from("scans").update({ status: "discarded" }).eq("id", scanRow.id);
-    return NextResponse.json({ error: message }, { status: 500 });
-  }
+      const saved = await admin.from("scan_detections").insert(items.map((d) => ({
+        scan_id: scan.id, name: d.name, brand: d.brand ?? null, quantity: d.quantity, unit: d.unit,
+        expiration_date: d.expiration_date ?? null, category_guess: d.category_guess ?? null,
+        confidence: d.confidence, evidence: d.evidence ?? null,
+      }))).select("id, name, brand, quantity, unit, expiration_date, category_guess, confidence, evidence");
+      if (saved.error) throw new Error(saved.error.message);
+      return Response.json({ scan_id: scan.id, detections: saved.data });
+    } catch (e) {
+      await admin.from("scans").update({ status: "discarded" }).eq("id", scan.id);
+      if (e instanceof ScanError) return fail(e.message, 422);
+      console.error("scan failed", e);
+      const busy = e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status === 529);
+      return fail(busy ? "Photo recognition is busy. Try again in a minute." : "The scan failed. Try again.", 502);
+    }
+  });
 }

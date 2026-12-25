@@ -8,6 +8,15 @@ export function InviteForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const [copied, setCopied] = useState(false);
+
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ url: link! });
+      else { await navigator.clipboard.writeText(link!); setCopied(true); }
+    } catch { /* they closed the share sheet */ }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -25,6 +34,7 @@ export function InviteForm() {
     }
     const data = await res.json();
     setLink(data.url);
+    setCopied(false);
     setEmail("");
   }
 
@@ -35,6 +45,7 @@ export function InviteForm() {
           className="input flex-1"
           type="email"
           placeholder="family@example.com"
+          aria-label="Their email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -45,9 +56,11 @@ export function InviteForm() {
       </div>
       {error && <p className="text-danger text-sm">{error}</p>}
       {link && (
-        <p className="text-sm">
-          Share this link: <a className="text-accent break-all" href={link}>{link}</a>
-        </p>
+        <div className="card space-y-2">
+          <p>Send them this link. It only works for that email address.</p>
+          <p className="text-sm break-all text-muted">{link}</p>
+          <button type="button" className="btn-secondary w-full" onClick={share}>{copied ? "Copied" : "Share link"}</button>
+        </div>
       )}
     </form>
   );

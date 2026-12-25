@@ -77,7 +77,7 @@ export function ItemForm({
     if (res.ok) {
       router.push(`/areas/${form.area_id}`);
       router.refresh();
-    }
+    } else setError("Couldn't delete. Try again.");
   }
 
   return (
@@ -94,7 +94,7 @@ export function ItemForm({
                  value={form.brand ?? ""} onChange={(e) => set("brand", e.target.value)} />
         </div>
         <div>
-          <label className="label" htmlFor="area">Area</label>
+          <label className="label" htmlFor="area">Where</label>
           <select id="area" className="input" value={form.area_id}
                   onChange={(e) => set("area_id", e.target.value)}>
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -126,7 +126,7 @@ export function ItemForm({
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="low">Low-stock threshold</label>
+        <label className="label" htmlFor="low">Tell me when I have this many or fewer</label>
         <input id="low" className="input" type="number" min={0} step={0.01}
                value={form.low_stock_threshold ?? ""} onChange={(e) => set("low_stock_threshold", e.target.value === "" ? null : Number(e.target.value))} />
       </div>

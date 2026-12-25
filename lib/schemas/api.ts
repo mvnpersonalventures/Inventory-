@@ -3,12 +3,13 @@ import { z } from "zod";
 export const ScanRequest = z.object({
   area_id: z.string().uuid(),
   photo_paths: z.array(z.string().min(1).max(512)).min(1).max(12),
-  idempotency_key: z.string().uuid().optional(),
 });
 export type ScanRequest = z.infer<typeof ScanRequest>;
 
 export const AcceptDetectionsRequest = z.object({
   scan_id: z.string().uuid(),
+  /** "count": photos show everything there, so set quantities. "add": new groceries, so add to them. */
+  mode: z.enum(["count", "add"]).default("count"),
   decisions: z
     .array(
       z.object({

@@ -1,20 +1,21 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { AreaIcon } from "@/components/areas/icons";
+import { pageContext } from "@/lib/page";
 
-export const dynamic = "force-dynamic";
+export const metadata = { title: "Scan" };
 
 export default async function PickAreaPage() {
-  const supabase = await createClient();
-  const { data: areas } = await supabase.from("areas").select("id, name").order("sort_order");
+  const { db, household } = await pageContext();
+  const { data: areas } = await db.from("areas").select("id, name, icon, kind").eq("household_id", household.household_id).order("sort_order");
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Pick an area to scan</h1>
-      <ul className="space-y-2">
-        {(areas ?? []).map((a) => (
+      <h1>What are you scanning?</h1>
+      <ul className="rows">
+        {[...(areas ?? [])].sort((a, b) => Number(b.kind === "storage") - Number(a.kind === "storage")).map((a) => (
           <li key={a.id}>
-            <Link href={`/scan/${a.id}`} className="card flex items-center justify-between hover:border-accent/40">
-              <span className="font-medium">{a.name}</span>
-              <span className="text-accent">Scan →</span>
+            <Link href={`/scan/${a.id}`} className="row">
+              <AreaIcon name={a.icon} />
+              {a.name}
             </Link>
           </li>
         ))}

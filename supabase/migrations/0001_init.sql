@@ -217,7 +217,7 @@ create table public.usage_ledger (
 alter table public.usage_ledger enable row level security;
 
 create index usage_ledger_household_month_idx
-  on public.usage_ledger (household_id, date_trunc('month', created_at));
+  on public.usage_ledger (household_id, created_at);
 
 -- =========================================================================
 -- triggers

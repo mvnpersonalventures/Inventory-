@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-const ALLOWED_NEXT = /^\/[^/].*$/; // must start with "/" and not be a protocol-relative URL
+const ALLOWED_NEXT = /^\/(?![/\\])/; // a path on this site, never //host or /\\host
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
       .eq("user_id", userRes.user.id)
       .limit(1)
       .maybeSingle();
-    if (!member) {
+    // Someone following an invite joins that home instead of creating one.
+    if (!member && !next.startsWith("/join?")) {
       return NextResponse.redirect(new URL("/onboarding", url.origin));
     }
   }

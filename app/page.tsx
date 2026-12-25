@@ -1,55 +1,80 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { AreaTile } from "@/components/areas/AreaTile";
-import { AlertsWidget } from "@/components/home/AlertsWidget";
-
-export const dynamic = "force-dynamic";
+import { ChevronRight, Pencil } from "lucide-react";
+import { AskBox } from "@/components/ask/AskBox";
+import { HouseView } from "@/components/house/HouseView";
+import { WorkRow } from "@/components/plan/WorkRow";
+import { windowText } from "@/components/assets/ForecastText";
+import { addDays, dueLabel } from "@/lib/dates";
+import { loadHome } from "@/lib/home/load";
+import { sortWork } from "@/lib/home/planner";
+import { toView } from "@/lib/home/view";
+import { pageContext } from "@/lib/page";
 
 export default async function HomePage() {
-  const supabase = await createClient();
-  const { data: userRes } = await supabase.auth.getUser();
-  if (!userRes.user) redirect("/sign-in");
-
-  const [{ data: areas }, { data: alerts }] = await Promise.all([
-    supabase
-      .from("areas")
-      .select("id, name, icon, color, sort_order")
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("items")
-      .select("id, name, expiration_date, is_low, area_id")
-      .is("deleted_at", null)
-      .order("expiration_date", { ascending: true })
-      .limit(50),
+  const { db, household, today } = await pageContext();
+  const [home, food, low] = await Promise.all([
+    loadHome(db, household.household_id, today),
+    db.from("items").select("id, name, expiration_date").eq("household_id", household.household_id).is("deleted_at", null).gt("quantity", 0)
+      .lte("expiration_date", addDays(today, 5)).order("expiration_date").limit(5),
+    db.from("items").select("id", { count: "exact", head: true }).eq("household_id", household.household_id).is("deleted_at", null).eq("is_low", true),
   ]);
-
-  const itemCounts = new Map<string, number>();
-  (alerts ?? []).forEach((it) => itemCounts.set(it.area_id, (itemCounts.get(it.area_id) ?? 0) + 1));
+  const { rooms, hasAttic } = toView(home, today);
+  const next = sortWork(home.work.filter((w) => !w.due || w.due <= addDays(today, 14)), today).slice(0, 4);
+  const risky = home.assets.filter((a) => a.forecast?.level === "high").sort((a, b) => b.forecast!.risk12m - a.forecast!.risk12m).slice(0, 3);
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">Home</h1>
-        <p className="text-muted text-sm">Pick an area or scan a fridge.</p>
+    <div className="space-y-7">
+      <header className="flex items-center justify-between">
+        <h1>{household.name}</h1>
+        {rooms.length > 0 && <Link href="/house" className="chip"><Pencil size={15} aria-hidden /> Edit plan</Link>}
       </header>
 
-      <AlertsWidget items={alerts ?? []} />
+      {rooms.length > 0 ? (
+        <section aria-label="House model">
+          <HouseView rooms={rooms} hasAttic={hasAttic} />
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm border border-border" style={{ background: "rgb(var(--due))" }} />Due soon</span>
+            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm border border-border" style={{ background: "rgb(var(--late))" }} />Overdue</span>
+            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm bg-accent" />Appliance</span>
+          </p>
+        </section>
+      ) : (
+        <section className="card space-y-3">
+          <h2 className="text-lg">Start with your house</h2>
+          <p className="text-muted">Build a 3D model in about a minute. Appliances, upkeep and inventory all hang off its rooms.</p>
+          <Link href="/house" className="btn-primary w-full">Build my house</Link>
+        </section>
+      )}
 
-      <section>
-        <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-2">Areas</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {(areas ?? []).map((a) => (
-            <AreaTile key={a.id} area={a} itemCount={itemCounts.get(a.id) ?? 0} />
-          ))}
-          <Link
-            href="/settings/areas"
-            className="card border-dashed flex items-center justify-center text-muted hover:text-fg"
-          >
-            + Add area
-          </Link>
-        </div>
+      <AskBox />
+
+      <section className="space-y-2">
+        <div className="flex items-center justify-between"><h2>Up next</h2><Link href="/plan" className="text-accent font-medium py-1">All to-dos</Link></div>
+        {next.length ? <ul className="rows">{next.map((w) => <WorkRow key={w.id} work={w} today={today} />)}</ul>
+          : <p className="card text-muted">{home.assets.length ? "Nothing due in the next two weeks." : <>Add an appliance and its upkeep schedule appears here. <Link className="text-accent font-medium" href="/assets/new">Add one</Link></>}</p>}
       </section>
+
+      {(risky.length > 0 || Boolean(food.data?.length) || Boolean(low.count)) && (
+        <section className="space-y-2">
+          <h2>Heads up</h2>
+          <ul className="rows">
+            {risky.map((a) => <Notice key={a.id} href={`/assets/${a.id}`} title={`${a.name} is near the end of its life`} detail={`Replacement ${windowText(a.forecast!)}`} />)}
+            {food.data?.map((i) => <Notice key={i.id} href={`/items/${i.id}`} title={`Use up: ${i.name}`} detail={i.expiration_date! < today ? "Past its date" : dueLabel(i.expiration_date!, today).replace("Due", "Expires")} />)}
+            {Boolean(low.count) && <Notice href="/inventory" title={`${low.count} ${low.count === 1 ? "item is" : "items are"} running low`} detail="See inventory" />}
+          </ul>
+        </section>
+      )}
+
+      <Link href="/assets" className="card flex items-center justify-between font-medium">Appliances and replacement forecast <ChevronRight size={18} className="text-muted" /></Link>
     </div>
+  );
+}
+
+function Notice({ href, title, detail }: { href: string; title: string; detail: string }) {
+  return (
+    <li><Link href={href} className="row">
+      <span className="flex-1 min-w-0"><span className="block font-medium">{title}</span><span className="block text-sm text-muted">{detail}</span></span>
+      <ChevronRight size={18} className="text-muted shrink-0" aria-hidden />
+    </Link></li>
   );
 }

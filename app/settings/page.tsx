@@ -1,38 +1,29 @@
 import Link from "next/link";
-import { ChevronRight, Users, Box, LogOut } from "lucide-react";
+import { ChevronRight, LayoutGrid, Users, Wrench } from "lucide-react";
+import { Reminders } from "@/components/settings/Reminders";
+import { SignOut } from "@/components/settings/SignOut";
+import { pageContext } from "@/lib/page";
 
-const sections = [
-  { href: "/settings/household", label: "Household & members", icon: Users },
-  { href: "/settings/areas", label: "Areas", icon: Box },
+export const metadata = { title: "Settings" };
+
+const links = [
+  { href: "/house", label: "Floor plan and rooms", icon: LayoutGrid },
+  { href: "/assets", label: "Appliances and systems", icon: Wrench },
+  { href: "/settings/household", label: "Family", icon: Users },
 ];
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  await pageContext();
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Settings</h1>
-      <ul className="space-y-2">
-        {sections.map((s) => {
-          const Icon = s.icon;
-          return (
-            <li key={s.href}>
-              <Link href={s.href} className="card flex items-center justify-between hover:border-accent/40">
-                <span className="flex items-center gap-3">
-                  <Icon size={20} aria-hidden />
-                  {s.label}
-                </span>
-                <ChevronRight size={18} className="text-muted" />
-              </Link>
-            </li>
-          );
-        })}
-        <li>
-          <form action="/api/auth/sign-out" method="post">
-            <button className="card w-full flex items-center gap-3 text-danger" type="submit">
-              <LogOut size={20} aria-hidden /> Sign out
-            </button>
-          </form>
-        </li>
+    <div className="space-y-5">
+      <h1>Settings</h1>
+      <ul className="rows">
+        {links.map(({ href, label, icon: Icon }) => (
+          <li key={href}><Link href={href} className="row"><Icon size={20} aria-hidden /><span className="flex-1">{label}</span><ChevronRight size={18} className="text-muted" aria-hidden /></Link></li>
+        ))}
       </ul>
+      <Reminders />
+      <SignOut />
     </div>
   );
 }

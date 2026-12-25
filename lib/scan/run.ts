@@ -1,93 +1,52 @@
 import "server-only";
 
-import { getAnthropic, estimateCostUsd } from "@/lib/anthropic";
-import { SCAN_SYSTEM_PROMPT } from "@/lib/prompts/scan-system";
-import { recordItemsToolSchema, RecordItemsInput } from "@/lib/schemas/detection";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type Anthropic from "@anthropic-ai/sdk";
+import { getAnthropic } from "@/lib/anthropic";
 import { serverEnv } from "@/lib/env.server";
+import type { TokenUsage } from "@/lib/pricing";
+import { SCAN_SYSTEM_PROMPT } from "@/lib/prompts/scan-system";
+import { RecordItemsInput } from "@/lib/schemas/detection";
 
 export type ScanImage = { mediaType: "image/jpeg" | "image/png" | "image/webp"; base64: string };
 
-export interface ScanResult {
-  detections: RecordItemsInput["items"];
-  usage: { prompt_tokens: number; completion_tokens: number; cache_read_tokens: number };
-  cost_usd: number;
-  model: string;
-  raw: unknown;
-}
+/** A failure whose message is safe and useful to show. */
+export class ScanError extends Error {}
 
 /**
- * Sends images to Claude Sonnet 4.6 and returns structured detections.
- * Uses prompt caching on the system prompt + tool schema to cut costs.
+ * Photos in, list of items out. Usage is reported before the output is
+ * checked, so a response we can't use still counts toward the spend cap.
  */
-export async function runScan(images: ScanImage[]): Promise<ScanResult> {
-  const env = serverEnv();
-  const model = env.ANTHROPIC_MODEL;
-  const anthropic = getAnthropic();
-
-  if (images.length === 0) throw new Error("No images");
-  if (images.length > 8) throw new Error("Too many images for one scan call (max 8)");
-
-  const response = await anthropic.messages.create({
+export async function runScan(
+  images: ScanImage[],
+  onUsage: (model: string, usage: TokenUsage) => Promise<unknown>,
+): Promise<{ items: RecordItemsInput["items"]; raw: { id: string; stop_reason: string | null } }> {
+  const model = serverEnv().ANTHROPIC_MODEL;
+  const message = await getAnthropic().messages.create({
     model,
-    max_tokens: 2000,
-    system: [
-      {
-        type: "text",
-        text: SCAN_SYSTEM_PROMPT,
-        cache_control: { type: "ephemeral" },
-      },
-    ],
-    tools: [
-      {
-        name: "record_items",
-        description: "Record the items detected in the photos.",
-        input_schema: recordItemsToolSchema,
-      },
-    ],
-    tool_choice: { type: "tool", name: "record_items" },
-    messages: [
-      {
-        role: "user",
-        content: [
-          ...images.map((img) => ({
-            type: "image" as const,
-            source: { type: "base64" as const, media_type: img.mediaType, data: img.base64 },
-          })),
-          {
-            type: "text" as const,
-            text: "Inventory the items visible in these photos. Use the record_items tool.",
-          },
-        ],
-      },
-    ],
+    max_tokens: 16_000,
+    system: SCAN_SYSTEM_PROMPT,
+    output_config: { format: zodOutputFormat(RecordItemsInput) },
+    messages: [{
+      role: "user",
+      content: [
+        ...images.map((img): Anthropic.ImageBlockParam => ({
+          type: "image", source: { type: "base64", media_type: img.mediaType, data: img.base64 },
+        })),
+        { type: "text", text: "List the items visible in these photos." },
+      ],
+    }],
   });
+  await onUsage(model, message.usage);
 
-  const toolUse = response.content.find((c) => c.type === "tool_use");
-  if (!toolUse || toolUse.type !== "tool_use") {
-    throw new Error("Model did not call the record_items tool");
+  if (message.stop_reason === "max_tokens") throw new ScanError("Too many items for one scan. Try fewer photos at a time.");
+  const text = message.content.find((b) => b.type === "text")?.text;
+  let json: unknown;
+  try { json = JSON.parse(text ?? ""); } catch { /* handled below */ }
+  const parsed = RecordItemsInput.safeParse(json);
+  if (message.stop_reason !== "end_turn" || !parsed.success) {
+    console.error("scan output unusable", message.stop_reason, parsed.error?.message);
+    throw new ScanError("Couldn't read those photos. Try again with better light or a closer shot.");
   }
-
-  const parsed = RecordItemsInput.safeParse(toolUse.input);
-  if (!parsed.success) {
-    throw new Error("Tool output failed schema validation: " + parsed.error.message);
-  }
-
-  const usage = response.usage;
-  const cost = estimateCostUsd(model, {
-    input_tokens: usage.input_tokens,
-    output_tokens: usage.output_tokens,
-    cache_read_input_tokens: usage.cache_read_input_tokens ?? 0,
-  });
-
-  return {
-    detections: parsed.data.items,
-    usage: {
-      prompt_tokens: usage.input_tokens,
-      completion_tokens: usage.output_tokens,
-      cache_read_tokens: usage.cache_read_input_tokens ?? 0,
-    },
-    cost_usd: cost,
-    model,
-    raw: { id: response.id, stop_reason: response.stop_reason },
-  };
+  return { items: parsed.data.items, raw: { id: message.id, stop_reason: message.stop_reason } };
 }

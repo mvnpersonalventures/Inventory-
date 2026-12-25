@@ -24,20 +24,19 @@ export default function OnboardingPage() {
       setError(data.error ?? "Failed to create household");
       return;
     }
-    router.push("/");
+    router.push("/house");
     router.refresh();
   }
 
   return (
     <div className="mx-auto max-w-sm pt-16">
-      <h1 className="text-3xl font-bold mb-2">Welcome</h1>
+      <h1 className="text-3xl mb-2">Welcome</h1>
       <p className="text-muted mb-8">
-        Name your household. We&apos;ll set up the default areas (kitchen, fridges, garage, attic,
-        utility closet) so you can start scanning right away.
+        Name your home. Next you&apos;ll build a 3D model of it.
       </p>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="label" htmlFor="name">Household name</label>
+          <label className="label" htmlFor="name">Home name</label>
           <input
             id="name"
             value={name}
@@ -49,7 +48,7 @@ export default function OnboardingPage() {
         </div>
         {error && <p className="text-danger text-sm">{error}</p>}
         <button className="btn-primary w-full" type="submit" disabled={loading}>
-          {loading ? "Creating…" : "Create household"}
+          {loading ? "Setting up…" : "Continue"}
         </button>
       </form>
     </div>

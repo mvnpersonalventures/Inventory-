@@ -5,21 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(d: string | Date | null | undefined): string {
-  if (!d) return "—";
-  const date = typeof d === "string" ? new Date(d) : d;
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+export function minutesLabel(m: number | null): string | null {
+  if (m === null) return null;
+  if (m < 60) return `${m} min`;
+  const h = Math.round((m / 60) * 10) / 10;
+  return `${h} hr${h === 1 ? "" : "s"}`;
 }
 
-export function daysUntil(dateStr: string | null | undefined): number | null {
-  if (!dateStr) return null;
-  const target = new Date(dateStr).getTime();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((target - today.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-export function jsonError(message: string, status = 400, extra?: Record<string, unknown>) {
-  return Response.json({ error: message, ...extra }, { status });
+export function moneyLabel(v: number | null): string | null {
+  if (v === null) return null;
+  return v === 0 ? "Free" : `$${Math.round(v).toLocaleString("en-US")}`;
 }

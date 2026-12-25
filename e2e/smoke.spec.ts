@@ -5,7 +5,7 @@ test("redirects to sign-in when unauthenticated", async ({ page }) => {
   const res = await page.goto("/");
   expect(page.url()).toContain("/sign-in");
   expect(res?.ok()).toBeTruthy();
-  await expect(page.getByRole("heading", { name: "Home Inventory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Whole Home" })).toBeVisible();
 });
 
 // CSP smoke: no inline-script violations on the sign-in page.

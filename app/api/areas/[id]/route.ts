@@ -1,41 +1,26 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
-import { createClient, getUser } from "@/lib/supabase/server";
+import { withBody, withHousehold, dbFail, fail } from "@/lib/api";
+import { AreaUpdate } from "@/lib/schemas/home";
 
-const Body = z.object({
-  name: z.string().min(1).max(40).optional(),
-  icon: z.string().max(40).optional(),
-  color: z.string().max(20).optional(),
-  sort_order: z.number().int().min(0).max(10000).optional(),
-});
+type Params = { params: Promise<{ id: string }> };
+const UNPLACED = { floor: null, x: null, y: null, w: null, d: null };
 
-type Ctx = { params: Promise<{ id: string }> };
-
-export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
-  const json = await req.json().catch(() => null);
-  const parsed = Body.safeParse(json);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("areas").update(parsed.data).eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return withBody(req, AreaUpdate, async ({ geometry, ...rest }, { db }) => {
+    if (rest.parent_id === id) return fail("A room can't be inside itself.");
+    const patch = { ...rest, ...(geometry === undefined ? {} : geometry ?? UNPLACED) };
+    if (Object.keys(patch).length === 0) return fail("Nothing to change.");
+    const { data, error } = await db.from("areas").update(patch).eq("id", id).select("id").maybeSingle();
+    if (error) return dbFail(error);
+    return data ? Response.json(data) : fail("That room no longer exists.", 404);
+  });
 }
 
-export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function DELETE(_req: Request, { params }: Params) {
   const { id } = await params;
-  const supabase = await createClient();
-  // is_default areas should not be deletable from the API
-  const { data: area } = await supabase.from("areas").select("is_default").eq("id", id).maybeSingle();
-  if (!area) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (area.is_default) return NextResponse.json({ error: "Cannot delete default area" }, { status: 400 });
-
-  const { error } = await supabase.from("areas").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return withHousehold(async ({ db }) => {
+    const { data, error } = await db.from("areas").delete().eq("id", id).select("id").maybeSingle();
+    if (error) return dbFail(error);
+    return data ? Response.json({ ok: true }) : fail("That room no longer exists.", 404);
+  });
 }

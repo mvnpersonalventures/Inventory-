@@ -5,70 +5,72 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 
 function SignInForm() {
-  const params = useSearchParams();
-  const next = params.get("next") ?? "/";
+  const raw = useSearchParams().get("next") ?? "/";
+  const next = /^\/(?![/\\])/.test(raw) ? raw : "/";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function send(e: React.FormEvent) {
     e.preventDefault();
-    setLoading(true);
+    setBusy(true);
     setError(null);
-    const supabase = createClient();
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: redirectTo },
+    const { error } = await createClient().auth.signInWithOtp({
+      email, options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
-    setLoading(false);
-    if (error) setError(error.message);
+    setBusy(false);
+    if (error) setError(error.status === 429 ? "Too many tries. Wait a minute, then try again." : "Couldn't send the email. Check the address and try again.");
     else setSent(true);
+  }
+
+  async function verify(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const token = (new FormData(e.currentTarget).get("code") as string).replace(/\s/g, "");
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient().auth.verifyOtp({ email, token, type: "email" });
+    if (error) { setBusy(false); return setError("That code is wrong or has expired."); }
+    // A full load, so the server sees the new session cookie.
+    window.location.assign(next);
   }
 
   if (sent) {
     return (
-      <div className="card">
-        <p>
-          Check <strong>{email}</strong> for a sign-in link. You can close this tab.
-        </p>
-      </div>
+      <form onSubmit={verify} className="space-y-4">
+        <p>We emailed a code to <strong>{email}</strong>.</p>
+        <div>
+          <label className="label" htmlFor="code">Code</label>
+          {/* A code, not only a link: on iPhone, email links open in Safari and
+              would sign in the browser instead of the installed app. */}
+          <input id="code" name="code" className="input text-center text-2xl tracking-[0.3em] tabular-nums" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,12}" maxLength={12} required autoFocus />
+        </div>
+        {error && <p role="alert" className="text-danger text-sm">{error}</p>}
+        <button className="btn-primary w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
+        <button type="button" className="btn w-full text-muted" onClick={() => { setSent(false); setError(null); }}>Use a different email</button>
+      </form>
     );
   }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={send} className="space-y-4">
       <div>
         <label className="label" htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          required
-          autoComplete="email"
-          inputMode="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="input"
-          placeholder="you@example.com"
-        />
+        <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input" placeholder="you@example.com" />
       </div>
-      {error && <p className="text-danger text-sm">{error}</p>}
-      <button className="btn-primary w-full" disabled={loading} type="submit">
-        {loading ? "Sending…" : "Send magic link"}
-      </button>
+      {error && <p role="alert" className="text-danger text-sm">{error}</p>}
+      <button className="btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Email me a code"}</button>
     </form>
   );
 }
 
 export default function SignInPage() {
   return (
-    <div className="mx-auto max-w-sm pt-16">
-      <h1 className="text-3xl font-bold mb-2">Home Inventory</h1>
-      <p className="text-muted mb-8">Sign in with a magic link sent to your email.</p>
-      <Suspense fallback={<div className="card text-muted">Loading…</div>}>
-        <SignInForm />
-      </Suspense>
+    <div className="mx-auto max-w-sm pt-[18dvh] space-y-8">
+      <div>
+        <h1 className="text-4xl">Whole Home</h1>
+        <p className="text-muted mt-2">Your whole home in one place: rooms, appliances, upkeep, projects and what&apos;s in the fridge.</p>
+      </div>
+      <Suspense><SignInForm /></Suspense>
     </div>
   );
 }

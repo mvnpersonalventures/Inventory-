@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { v4 as uuid } from "uuid";
+import { randomBytes } from "node:crypto";
 import { createClient, getUser } from "@/lib/supabase/server";
 import { requireHousehold } from "@/lib/household";
 import { serverEnv } from "@/lib/env.server";
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   }
 
   const supabase = await createClient();
-  const token = `${uuid()}-${uuid()}`.replace(/-/g, "");
+  const token = randomBytes(32).toString("hex");
   const { data, error } = await supabase
     .from("household_invites")
     .insert({

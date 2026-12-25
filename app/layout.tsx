@@ -1,44 +1,33 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BottomNav } from "@/components/layout/BottomNav";
-import { QueryProvider } from "@/components/providers/QueryProvider";
-import { RegisterSW } from "@/components/pwa/RegisterSW";
+import { AppRuntime } from "@/components/pwa/AppRuntime";
 
 export const metadata: Metadata = {
-  title: "Home Inventory",
-  description: "AI-powered inventory for every area of your home.",
+  title: { default: "Whole Home", template: "%s · Whole Home" },
+  description: "Your whole home in one place: rooms, appliances, upkeep, projects and inventory.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Inventory",
-  },
-  icons: {
-    icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-  },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Whole Home" },
+  icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#10b981",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f5f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1513" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  userScalable: false,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-dvh">
-        <QueryProvider>
-          <main className="mx-auto w-full max-w-2xl px-4 pt-6 pb-24">{children}</main>
-          <BottomNav />
-          <RegisterSW />
-        </QueryProvider>
+      <body className="min-h-dvh" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <AppRuntime />
+        <main className="mx-auto w-full max-w-2xl px-4 pt-5 pb-28">{children}</main>
+        <BottomNav />
       </body>
     </html>
   );

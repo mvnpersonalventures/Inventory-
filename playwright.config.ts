@@ -9,6 +9,13 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     trace: "retain-on-failure",
+    // For machines with their own Chromium, such as cloud sandboxes.
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+  },
+  webServer: {
+    command: "pnpm start",
+    url: "http://localhost:3000/sign-in",
+    reuseExistingServer: true,
   },
   projects: [
     { name: "iphone-15", use: { ...devices["iPhone 15"] } },

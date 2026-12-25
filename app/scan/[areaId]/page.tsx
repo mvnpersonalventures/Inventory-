@@ -2,8 +2,6 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ScanFlow } from "@/components/scan/ScanFlow";
 
-export const dynamic = "force-dynamic";
-
 export default async function ScanAreaPage({
   params,
 }: {
@@ -19,9 +17,9 @@ export default async function ScanAreaPage({
   if (!area) notFound();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Scan: {area.name}</h1>
-      <p className="text-muted text-sm">
-        Take 3–8 photos covering everything in this area. Open the door, then snap each shelf.
+      <h1>Scan {area.name}</h1>
+      <p className="text-muted">
+        One photo per shelf works best, up to 8. Turn labels and dates toward the camera when you can.
       </p>
       <ScanFlow areaId={area.id} householdId={area.household_id} />
     </div>

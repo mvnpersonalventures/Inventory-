@@ -1,109 +1,66 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { createClient, getUser } from "@/lib/supabase/server";
-import { AcceptDetectionsRequest } from "@/lib/schemas/api";
-import { requireHousehold } from "@/lib/household";
+import { dbFail, fail, withBody } from "@/lib/api";
 import { findMergeTarget } from "@/lib/items/merge";
+import { AcceptDetectionsRequest } from "@/lib/schemas/api";
+import { today } from "@/lib/today";
 
-export async function POST(req: NextRequest) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function POST(req: Request) {
+  return withBody(req, AcceptDetectionsRequest, async ({ scan_id, decisions, mode }, { db, household, user }) => {
+    // Claiming the scan first makes a double tap harmless.
+    const { data: scan, error } = await db.from("scans")
+      .update({ status: "reviewed", reviewed_at: new Date().toISOString() })
+      .eq("id", scan_id).eq("household_id", household.household_id).eq("status", "pending")
+      .select("area_id").maybeSingle();
+    if (error) return dbFail(error);
+    if (!scan) return fail("This scan was already saved.", 409);
 
-  const json = await req.json().catch(() => null);
-  const parsed = AcceptDetectionsRequest.safeParse(json);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid body", issues: parsed.error.flatten() }, { status: 400 });
-  }
-  const { scan_id, decisions } = parsed.data;
-
-  const household = await requireHousehold();
-  const supabase = await createClient();
-
-  const { data: scan } = await supabase
-    .from("scans")
-    .select("id, household_id, area_id")
-    .eq("id", scan_id)
-    .maybeSingle();
-  if (!scan || scan.household_id !== household.household_id) {
-    return NextResponse.json({ error: "Scan not found" }, { status: 404 });
-  }
-
-  // Pull existing items in this area for fuzzy merge.
-  const { data: existing } = await supabase
-    .from("items")
-    .select("id, name, brand, area_id, quantity")
-    .eq("area_id", scan.area_id)
-    .is("deleted_at", null);
-
-  const detectionIds = decisions.map((d) => d.detection_id);
-  const { data: detections } = await supabase
-    .from("scan_detections")
-    .select("id, name, brand, quantity, unit, expiration_date, category_guess")
-    .in("id", detectionIds)
-    .eq("scan_id", scan_id);
-
-  const detById = new Map((detections ?? []).map((d) => [d.id, d]));
-  const created: string[] = [];
-  const merged: string[] = [];
-
-  for (const dec of decisions) {
-    if (!dec.accepted) continue;
-    const detection = detById.get(dec.detection_id);
-    if (!detection) continue;
-
-    const name = dec.name ?? detection.name;
-    const brand = dec.brand !== undefined ? dec.brand : detection.brand;
-    const quantity = dec.quantity ?? detection.quantity;
-    const unit = dec.unit ?? detection.unit;
-    const expirationDate = dec.expiration_date !== undefined ? dec.expiration_date : detection.expiration_date;
-
-    const mergeTarget = findMergeTarget({ name, brand }, existing ?? [], scan.area_id);
-
-    if (mergeTarget) {
-      // increment quantity on existing item
-      const target = (existing ?? []).find((e) => e.id === mergeTarget);
-      const newQty = (target?.quantity ?? 0) + quantity;
-      await supabase
-        .from("items")
-        .update({
-          quantity: newQty,
-          expiration_date: expirationDate ?? null,
-        })
-        .eq("id", mergeTarget);
-      await supabase.from("scan_detections").update({ accepted: true, item_id: mergeTarget }).eq("id", dec.detection_id);
-      merged.push(mergeTarget);
-    } else {
-      const { data: inserted } = await supabase
-        .from("items")
-        .insert({
-          household_id: household.household_id,
-          area_id: scan.area_id,
-          name,
-          brand: brand ?? null,
-          quantity,
-          unit,
-          expiration_date: expirationDate ?? null,
-          purchased_at: new Date().toISOString().slice(0, 10),
-          created_by: user.id,
-        })
-        .select("id")
-        .single();
-      if (inserted) {
-        await supabase.from("scan_detections").update({ accepted: true, item_id: inserted.id }).eq("id", dec.detection_id);
-        created.push(inserted.id);
-      }
+    const [found, stock] = await Promise.all([
+      db.from("scan_detections").select("id, name, brand, quantity, unit, expiration_date").eq("scan_id", scan_id),
+      db.from("items").select("id, name, brand, area_id, quantity, expiration_date").eq("area_id", scan.area_id).is("deleted_at", null),
+    ]);
+    if (found.error ?? stock.error) {
+      await db.from("scans").update({ status: "pending", reviewed_at: null }).eq("id", scan_id);
+      return dbFail((found.error ?? stock.error)!);
     }
-  }
+    const byId = new Map(found.data!.map((d) => [d.id, d]));
+    const items = [...stock.data!];
+    const seen = new Set<string>();
+    const purchased_at = mode === "add" ? await today() : null;
+    let failed = 0;
 
-  // Mark rejected detections
-  const rejected = decisions.filter((d) => !d.accepted).map((d) => d.detection_id);
-  if (rejected.length) {
-    await supabase.from("scan_detections").update({ accepted: false }).in("id", rejected);
-  }
+    for (const dec of decisions) {
+      const d = byId.get(dec.detection_id);
+      if (!d) continue;
+      if (!dec.accepted) {
+        await db.from("scan_detections").update({ accepted: false }).eq("id", d.id);
+        continue;
+      }
+      const name = dec.name ?? d.name;
+      const brand = dec.brand !== undefined ? dec.brand : d.brand;
+      const quantity = dec.quantity ?? d.quantity;
+      // A photo that doesn't show the date must not erase one we already know.
+      const expires = dec.expiration_date !== undefined ? dec.expiration_date : d.expiration_date;
 
-  await supabase
-    .from("scans")
-    .update({ status: "reviewed", reviewed_at: new Date().toISOString() })
-    .eq("id", scan_id);
-
-  return NextResponse.json({ created, merged, rejected });
+      const target = items.find((i) => i.id === findMergeTarget({ name, brand }, items, scan.area_id));
+      let itemId = target?.id;
+      if (target) {
+        // Two sightings of one product within a scan always add up.
+        target.quantity = mode === "add" || seen.has(target.id) ? target.quantity + quantity : quantity;
+        target.expiration_date = expires ?? target.expiration_date;
+        const { error: e } = await db.from("items")
+          .update({ quantity: target.quantity, expiration_date: target.expiration_date }).eq("id", target.id);
+        if (e) { failed++; continue; }
+      } else {
+        const { data, error: e } = await db.from("items").insert({
+          household_id: household.household_id, area_id: scan.area_id, name, brand, quantity,
+          unit: dec.unit ?? d.unit, expiration_date: expires, purchased_at, created_by: user.id,
+        }).select("id, name, brand, area_id, quantity, expiration_date").single();
+        if (e) { failed++; continue; }
+        items.push(data);
+        itemId = data.id;
+      }
+      seen.add(itemId!);
+      await db.from("scan_detections").update({ accepted: true, item_id: itemId! }).eq("id", d.id);
+    }
+    return failed ? fail(`${failed} items couldn't be saved. The rest were.`, 500) : Response.json({ saved: seen.size });
+  });
 }

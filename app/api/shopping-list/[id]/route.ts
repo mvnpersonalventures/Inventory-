@@ -1,36 +1,23 @@
-import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { createClient, getUser } from "@/lib/supabase/server";
+import { dbFail, fail, withBody, withHousehold } from "@/lib/api";
 
-const Body = z.object({ completed: z.boolean().optional(), name: z.string().min(1).max(120).optional(), quantity: z.number().min(0).max(999).optional() });
+const Body = z.object({ completed: z.boolean() });
+type Params = { params: Promise<{ id: string }> };
 
-type Ctx = { params: Promise<{ id: string }> };
-
-export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
-  const json = await req.json().catch(() => null);
-  const parsed = Body.safeParse(json);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
-
-  const update: { completed_at?: string | null; name?: string; quantity?: number } = {};
-  if (parsed.data.completed !== undefined) update.completed_at = parsed.data.completed ? new Date().toISOString() : null;
-  if (parsed.data.name) update.name = parsed.data.name;
-  if (parsed.data.quantity !== undefined) update.quantity = parsed.data.quantity;
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("shopping_list_items").update(update).eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return withBody(req, Body, async ({ completed }, { db }) => {
+    const { data, error } = await db.from("shopping_list_items")
+      .update({ completed_at: completed ? new Date().toISOString() : null }).eq("id", id).select("id").maybeSingle();
+    if (error) return dbFail(error);
+    return data ? Response.json(data) : fail("Someone removed that already.", 404);
+  });
 }
 
-export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function DELETE(_req: Request, { params }: Params) {
   const { id } = await params;
-  const supabase = await createClient();
-  const { error } = await supabase.from("shopping_list_items").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  return withHousehold(async ({ db }) => {
+    const { error } = await db.from("shopping_list_items").delete().eq("id", id);
+    return error ? dbFail(error) : Response.json({ ok: true });
+  });
 }

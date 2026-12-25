@@ -9,7 +9,8 @@ const BAD_PATTERNS = [
   /service_role/i,
   /SUPABASE_SERVICE_ROLE_KEY/,
   /sk-ant-[A-Za-z0-9_-]{8,}/,
-  /\bUPSTASH_REDIS_REST_TOKEN\b/,
+  /VAPID_PRIVATE_KEY/,
+  /CRON_SECRET/,
 ];
 
 const ROOT = ".next/static";

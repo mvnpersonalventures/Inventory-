@@ -2,16 +2,25 @@ import "server-only";
 
 import { z } from "zod";
 
+const optional = z.string().min(1).optional().or(z.literal("").transform(() => undefined));
+
 const ServerEnv = z.object({
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
-  ANTHROPIC_API_KEY: z.string().min(20),
-  ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-6"),
-  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
-  MONTHLY_SPEND_CAP_USD: z.coerce.number().default(25),
-  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
+  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+  // Optional so the app runs without AI; scan and Ask explain what is missing.
+  ANTHROPIC_API_KEY: optional,
+  /** Photo recognition. */
+  ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-6"),
+  /** The Ask assistant. */
+  ASSISTANT_MODEL: z.string().default("claude-opus-5-6"),
+  MONTHLY_SPEND_CAP_USD: z.coerce.number().default(25),
+  AI_CALLS_PER_HOUR: z.coerce.number().int().default(60),
+  NEXT_PUBLIC_VAPID_PUBLIC_KEY: optional,
+  VAPID_PRIVATE_KEY: optional,
+  VAPID_SUBJECT: optional,
+  CRON_SECRET: optional,
 });
 
 export function serverEnv() {

@@ -34,31 +34,3 @@ export const RecordItemsInput = z.object({
 });
 
 export type RecordItemsInput = z.infer<typeof RecordItemsInput>;
-
-/** JSON Schema for the Anthropic tool definition. Kept in sync with the Zod above. */
-export const recordItemsToolSchema = {
-  type: "object" as const,
-  properties: {
-    items: {
-      type: "array",
-      items: {
-        type: "object",
-        required: ["name", "quantity", "unit", "confidence"],
-        properties: {
-          name: { type: "string", maxLength: 120 },
-          brand: { type: ["string", "null"], maxLength: 80 },
-          quantity: { type: "number", minimum: 0 },
-          unit: { type: "string", enum: Unit.options },
-          expiration_date: {
-            type: ["string", "null"],
-            pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-          },
-          category_guess: { type: "string", enum: CategoryGuess.options },
-          confidence: { type: "number", minimum: 0, maximum: 1 },
-          evidence: { type: "string", maxLength: 280 },
-        },
-      },
-    },
-  },
-  required: ["items"],
-};

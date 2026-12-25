@@ -2,8 +2,6 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ItemForm } from "@/components/items/ItemForm";
 
-export const dynamic = "force-dynamic";
-
 export default async function NewItemPage({
   searchParams,
 }: {
@@ -16,7 +14,7 @@ export default async function NewItemPage({
   const areaId = area && areas.some((a) => a.id === area) ? area : areas[0]!.id;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">New item</h1>
+      <h1>New item</h1>
       <ItemForm item={{ area_id: areaId, name: "", quantity: 1, unit: "count" }} areas={areas} />
     </div>
   );

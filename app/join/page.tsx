@@ -40,16 +40,19 @@ export default async function JoinPage({
   if (invite.email.toLowerCase() !== userRes.user.email?.toLowerCase()) {
     return (
       <div className="card">
-        <p>This invite was sent to <strong>{invite.email}</strong>. Sign in with that email to accept.</p>
+        <p>This invite was sent to a different email address. Sign in with that address to accept it.</p>
       </div>
     );
   }
 
-  await admin.from("household_members").insert({
-    household_id: invite.household_id,
-    user_id: userRes.user.id,
-    role: "member",
-  });
+  const { data: current } = await admin.from("household_members").select("household_id").eq("user_id", userRes.user.id).limit(1).maybeSingle();
+  if (current && current.household_id !== invite.household_id) {
+    return <div className="card"><p>You already belong to a home. Each account can be in one home at a time.</p></div>;
+  }
+  if (!current) {
+    const { error } = await admin.from("household_members").insert({ household_id: invite.household_id, user_id: userRes.user.id, role: "member" });
+    if (error) throw new Error("Couldn't join. Try the link again.");
+  }
   await admin.from("household_invites").update({ accepted_at: new Date().toISOString() }).eq("id", invite.id);
   redirect("/");
 }
