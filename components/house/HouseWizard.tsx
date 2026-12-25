@@ -49,7 +49,7 @@ export function HouseWizard() {
     <form onSubmit={create} className="space-y-5">
       <header>
         <h1>Build your house</h1>
-        <p className="text-muted mt-1">Answer a few questions for a starting model. You can move, resize and rename every room afterwards.</p>
+        <p className="text-muted mt-1">Answer a few questions for a starting model. You can move, resize and rename every room afterwards, and add photos any time.</p>
       </header>
       {/* A preview: its room links lead nowhere yet. */}
       <div inert className="[&_button]:hidden" key={JSON.stringify(spec)}><HouseView rooms={rooms} hasAttic={spec.attic} /></div>

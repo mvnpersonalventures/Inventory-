@@ -11,7 +11,7 @@ export type Database = {
   public: {
     Tables: {
       households: {
-        Row: { id: string; name: string; created_by: string; year_built: number | null; square_feet: number | null; created_at: string; updated_at: string };
+        Row: { id: string; name: string; created_by: string | null; year_built: number | null; square_feet: number | null; created_at: string; updated_at: string };
         Insert: { id?: string; name: string; created_by: string; year_built?: number | null; square_feet?: number | null; created_at?: string; updated_at?: string };
         Update: { id?: string; name?: string; created_by?: string; year_built?: number | null; square_feet?: number | null; created_at?: string; updated_at?: string };
         Relationships: [];
@@ -29,9 +29,9 @@ export type Database = {
         Relationships: [];
       };
       areas: {
-        Row: { kind: AreaKind; parent_id: string | null; floor: number | null; x: number | null; y: number | null; w: number | null; d: number | null; id: string; household_id: string; name: string; icon: string; color: string; sort_order: number; is_default: boolean; created_at: string; updated_at: string };
-        Insert: { kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id: string; name: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
-        Update: { kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id?: string; name?: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
+        Row: { size_estimated: boolean; floor_color: string | null; wall_color: string | null; floor_material: string | null; kind: AreaKind; parent_id: string | null; floor: number | null; x: number | null; y: number | null; w: number | null; d: number | null; id: string; household_id: string; name: string; icon: string; color: string; sort_order: number; is_default: boolean; created_at: string; updated_at: string };
+        Insert: { size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id: string; name: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
+        Update: { size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id?: string; name?: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       categories: {
@@ -69,7 +69,7 @@ export type Database = {
       };
       scans: {
         Row: {
-          id: string; household_id: string; area_id: string; created_by: string;
+          id: string; household_id: string; area_id: string; created_by: string | null;
           status: "pending" | "reviewed" | "discarded"; model: string;
           prompt_tokens: number; completion_tokens: number; cache_read_tokens: number;
           cost_usd: number; raw_response: Json | null;
@@ -129,10 +129,16 @@ export type Database = {
         Update: { id?: number };
         Relationships: [];
       };
+      area_photos: {
+        Row: { id: string; household_id: string; area_id: string | null; width: number; height: number; position: number; created_at: string };
+        Insert: { id?: string; household_id: string; area_id?: string | null; width: number; height: number; position?: number; created_at?: string };
+        Update: { area_id?: string | null; position?: number };
+        Relationships: [];
+      };
       assets: {
-        Row: { id: string; created_at: string; updated_at: string; household_id: string; kind: string; name: string; area_id: string | null; brand: string | null; model: string | null; serial: string | null; installed_on: string | null; condition: "good" | "fair" | "poor"; life_years: number | null; replacement_cost: number | null; warranty_until: string | null; notes: string | null; retired_at: string | null };
-        Insert: { household_id: string; kind: string; name: string; area_id?: string | null; brand?: string | null; model?: string | null; serial?: string | null; installed_on?: string | null; condition?: "good" | "fair" | "poor"; life_years?: number | null; replacement_cost?: number | null; warranty_until?: string | null; notes?: string | null; retired_at?: string | null; id?: string; created_at?: string; updated_at?: string };
-        Update: { id?: string; created_at?: string; updated_at?: string; household_id?: string; kind?: string; name?: string; area_id?: string | null; brand?: string | null; model?: string | null; serial?: string | null; installed_on?: string | null; condition?: "good" | "fair" | "poor"; life_years?: number | null; replacement_cost?: number | null; warranty_until?: string | null; notes?: string | null; retired_at?: string | null };
+        Row: { id: string; created_at: string; updated_at: string; household_id: string; kind: string; name: string; area_id: string | null; brand: string | null; model: string | null; serial: string | null; installed_on: string | null; condition: "good" | "fair" | "poor"; life_years: number | null; replacement_cost: number | null; warranty_until: string | null; notes: string | null; retired_at: string | null; photo_id: string | null; pin_x: number | null; pin_y: number | null };
+        Insert: { household_id: string; kind: string; name: string; area_id?: string | null; brand?: string | null; model?: string | null; serial?: string | null; installed_on?: string | null; condition?: "good" | "fair" | "poor"; life_years?: number | null; replacement_cost?: number | null; warranty_until?: string | null; notes?: string | null; retired_at?: string | null; photo_id?: string | null; pin_x?: number | null; pin_y?: number | null; id?: string; created_at?: string; updated_at?: string };
+        Update: { id?: string; created_at?: string; updated_at?: string; household_id?: string; kind?: string; name?: string; area_id?: string | null; brand?: string | null; model?: string | null; serial?: string | null; installed_on?: string | null; condition?: "good" | "fair" | "poor"; life_years?: number | null; replacement_cost?: number | null; warranty_until?: string | null; notes?: string | null; retired_at?: string | null; photo_id?: string | null; pin_x?: number | null; pin_y?: number | null };
         Relationships: [];
       };
       maintenance_tasks: {
@@ -164,6 +170,9 @@ export type Database = {
     Functions: {
       is_household_member: { Args: { h: string }; Returns: boolean };
       complete_maintenance: { Args: { p_task: string; p_done_on: string; p_cost?: number | null }; Returns: string | null };
+      save_house: { Args: { p_household: string; p: { [key: string]: object[] } }; Returns: undefined };
+      homes_only_mine: { Args: { p_user: string }; Returns: string[] };
+      erase_user: { Args: { p_user: string }; Returns: undefined };
       ai_usage: { Args: { p_household: string; p_user: string }; Returns: { month_cost: number; user_calls_last_hour: number }[] };
     };
     Enums: {

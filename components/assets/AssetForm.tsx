@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera } from "lucide-react";
 import { api, messageOf } from "@/lib/client";
+import { formatDate } from "@/lib/dates";
+import { shrinkPhoto } from "@/lib/photo";
 import { ASSET_KINDS, CATALOG, kindOf, type AssetKindKey } from "@/lib/home/catalog";
 import type { Database } from "@/lib/supabase/types";
 
@@ -13,8 +16,30 @@ export function AssetForm({ asset, areas, areaId }: { asset?: Row; areas: { id: 
   const [kind, setKind] = useState<AssetKindKey>((asset?.kind as AssetKindKey) ?? "refrigerator");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const [label, setLabel] = useState<{ busy?: boolean; note?: string; error?: string }>({});
   const info = kindOf(kind);
   const shortName = info.label.replace(/ \(.*/, "");
+
+  /** Fills the form from the appliance's own label. The person still saves it. */
+  async function readLabel(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setLabel({ busy: true });
+    try {
+      const body = new FormData();
+      body.set("photo", await shrinkPhoto(file));
+      const r = await api<{ kind: AssetKindKey | null; brand: string | null; model: string | null; serial: string | null; made_on: string | null; date_from: string }>("/api/assets/read-label", "POST", body);
+      if (!asset && r.kind) setKind(r.kind);
+      const got = [["brand", r.brand], ["model", r.model], ["serial", r.serial], ["installed_on", r.made_on]].filter((f): f is [string, string] => Boolean(f[1]));
+      for (const [name, value] of got) (form.current!.elements.namedItem(name) as HTMLInputElement).value = value;
+      const more = form.current!.querySelector("details");
+      if (more && got.length) more.open = true;
+      setLabel(got.length === 0 ? { error: "Couldn't read that label. Get closer, avoid glare, and try again." }
+        : { note: `${r.made_on ? `Made around ${formatDate(r.made_on).replace(/ \d+,/, "")}, ${r.date_from === "serial" ? "worked out from the serial number" : "from the date on the label"}.` : "No date on this label, so add a rough install date."} Check the details, then save.` });
+    } catch (err) { setLabel({ error: messageOf(err) }); }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,7 +62,15 @@ export function AssetForm({ asset, areas, areaId }: { asset?: Row; areas: { id: 
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form ref={form} onSubmit={submit} className="space-y-4">
+      <div>
+        <label className={`btn-secondary w-full cursor-pointer focus-within:ring-2 focus-within:ring-accent ${label.busy ? "pointer-events-none opacity-60" : ""}`}>
+          <Camera size={20} aria-hidden /> {label.busy ? <span role="status" className="animate-pulse">Reading the label…</span> : "Fill in from a photo of its label"}
+          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={readLabel} disabled={label.busy} />
+        </label>
+        {label.error ? <p role="alert" className="mt-1.5 text-sm text-danger">{label.error}</p>
+          : <p role="status" className="mt-1.5 text-sm text-muted">{label.note ?? "Look inside the door, on the back or on the side. The photo is read, not kept."}</p>}
+      </div>
       {!asset && (
         <div>
           <label className="label" htmlFor="kind">What is it?</label>

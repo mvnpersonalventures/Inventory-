@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Pencil } from "lucide-react";
+import { Camera, ChevronRight, Pencil } from "lucide-react";
 import { AskBox } from "@/components/ask/AskBox";
 import { HouseView } from "@/components/house/HouseView";
 import { WorkRow } from "@/components/plan/WorkRow";
@@ -21,27 +21,28 @@ export default async function HomePage() {
   const { rooms, hasAttic } = toView(home, today);
   const next = sortWork(home.work.filter((w) => !w.due || w.due <= addDays(today, 14)), today).slice(0, 4);
   const risky = home.assets.filter((a) => a.forecast?.level === "high").sort((a, b) => b.forecast!.risk12m - a.forecast!.risk12m).slice(0, 3);
+  const ageless = home.assets.filter((a) => !a.forecast);
 
   return (
     <div className="space-y-7">
       <header className="flex items-center justify-between">
         <h1>{household.name}</h1>
-        {rooms.length > 0 && <Link href="/house" className="chip"><Pencil size={15} aria-hidden /> Edit plan</Link>}
+        {rooms.length > 0 && (
+          <span className="flex gap-2">
+            <Link href="/house/photos" className="chip"><Camera size={15} aria-hidden /> Add photos</Link>
+            <Link href="/house" className="chip" aria-label="Edit plan"><Pencil size={15} aria-hidden /></Link>
+          </span>
+        )}
       </header>
 
       {rooms.length > 0 ? (
         <section aria-label="House model">
-          <HouseView rooms={rooms} hasAttic={hasAttic} />
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm border border-border" style={{ background: "rgb(var(--due))" }} />Due soon</span>
-            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm border border-border" style={{ background: "rgb(var(--late))" }} />Overdue</span>
-            <span className="flex items-center gap-1.5"><i className="size-3 rounded-sm bg-accent" />Appliance</span>
-          </p>
+          <HouseView rooms={rooms} hasAttic={hasAttic} legend />
         </section>
       ) : (
         <section className="card space-y-3">
           <h2 className="text-lg">Start with your house</h2>
-          <p className="text-muted">Build a 3D model in about a minute. Appliances, upkeep and inventory all hang off its rooms.</p>
+          <p className="text-muted">Take photos of your rooms, add a floor plan, or both. The app builds a 3D model that looks like your home and finds the appliances in it.</p>
           <Link href="/house" className="btn-primary w-full">Build my house</Link>
         </section>
       )}
@@ -54,11 +55,12 @@ export default async function HomePage() {
           : <p className="card text-muted">{home.assets.length ? "Nothing due in the next two weeks." : <>Add an appliance and its upkeep schedule appears here. <Link className="text-accent font-medium" href="/assets/new">Add one</Link></>}</p>}
       </section>
 
-      {(risky.length > 0 || Boolean(food.data?.length) || Boolean(low.count)) && (
+      {(risky.length > 0 || ageless.length > 0 || Boolean(food.data?.length) || Boolean(low.count)) && (
         <section className="space-y-2">
           <h2>Heads up</h2>
           <ul className="rows">
             {risky.map((a) => <Notice key={a.id} href={`/assets/${a.id}`} title={`${a.name} is near the end of its life`} detail={`Replacement ${windowText(a.forecast!)}`} />)}
+            {ageless.length > 0 && <Notice href={ageless.length === 1 ? `/assets/${ageless[0]!.id}` : "/assets"} title={ageless.length === 1 ? `${ageless[0]!.name} has no age yet` : `${ageless.length} appliances have no age yet`} detail="Photograph the label to see when it may need replacing" />}
             {food.data?.map((i) => <Notice key={i.id} href={`/items/${i.id}`} title={`Use up: ${i.name}`} detail={i.expiration_date! < today ? "Past its date" : dueLabel(i.expiration_date!, today).replace("Due", "Expires")} />)}
             {Boolean(low.count) && <Notice href="/inventory" title={`${low.count} ${low.count === 1 ? "item is" : "items are"} running low`} detail="See inventory" />}
           </ul>

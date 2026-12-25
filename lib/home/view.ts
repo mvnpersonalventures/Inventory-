@@ -27,7 +27,9 @@ export function toView(home: Home, today: string): { rooms: ViewRoom[]; hasAttic
     const status = worst(tasks.map((t) => dueStatus(t.next_due_on)));
     const late = tasks.filter((t) => t.next_due_on < today).length;
     const due = tasks.filter((t) => t.next_due_on >= today && t.next_due_on <= soon).length;
+    const photo = home.photos.find((p) => p.area_id === a.id);
     return [{
+      look: a.floor_color || a.wall_color || photo ? { floor: a.floor_color, wall: a.wall_color, photo: photo ? `/api/photos/${photo.id}?small` : null } : undefined,
       id: a.id, name: a.name, floor: a.floor, x: a.x, y: a.y, w: a.w, d: a.d, objects, status,
       note: [late && `${late} overdue`, due && `${due} due soon`].filter(Boolean).join(", ") || null,
     }];

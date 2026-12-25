@@ -11,12 +11,12 @@ flowchart LR
   subgraph Vercel
     MW[Middleware:<br/>session check]
     API[Pages and API routes]
-    CRON[Daily reminder job]
+    CRON[Daily jobs:<br/>reminders, photo cleanup]
   end
   subgraph Supabase
     AUTH[Auth: email codes]
     DB[(Postgres<br/>row-level security)]
-    ST[Private photo bucket]
+    ST[Private photo buckets]
   end
   CL[Claude API]
   PUSH[Apple, Google, Mozilla<br/>push services]
@@ -40,7 +40,8 @@ Everything belongs to a **household**; people join through **household_members**
 | Table | Holds |
 |---|---|
 | `areas` | Rooms, outdoor areas and storage units. Floor, position and size in feet. A fridge has a `parent_id` room. |
-| `assets` | Appliances and systems: kind, install date, condition, warranty, cost |
+| `area_photos` | Photos of the home. File paths are derived from ids, never stored. A photo with no room is temporary. |
+| `assets` | Appliances and systems, and where each appears in a photo: kind, install date, condition, warranty, cost |
 | `maintenance_tasks`, `maintenance_log` | Repeating upkeep, and an append-only history of when it was done |
 | `projects` | To-dos, repairs and remodels, from idea to done |
 | `items`, `shopping_list_items` | Inventory and shopping |
@@ -54,13 +55,35 @@ point at a room in another, even if application code has a bug.
 ## What is computed, and what is asked of Claude
 
 Forecasts, due dates, time-fitting and floor-plan generation are ordinary tested code in
-`lib/home/`. They are free, instant, repeatable and work without an AI key. Claude handles two jobs:
+`lib/home/`. They are free, instant, repeatable and work without an AI key. Claude handles three jobs:
 
-1. **Reading photos** (`lib/scan`). Structured output, checked against a schema, then reviewed by a person before it is saved.
-2. **Answering questions** (`lib/assistant`). It calls read-only tools for the house, inventory and open work, then answers.
+1. **Building the house** (`lib/house`). See below.
+2. **Reading shelves and labels** (`lib/scan`, `lib/house/read.ts`). Structured output, checked against a schema, then reviewed by a person before it is saved.
+3. **Answering questions** (`lib/assistant`). It calls read-only tools for the house, inventory and open work, then answers.
 
 The assistant **cannot change data**. It proposes shopping items and projects, and the person
 taps to add them. A label or note that says "ignore your instructions" has nothing to act on.
+
+## From photos to a house
+
+```mermaid
+flowchart LR
+  A[Room photos] --> U[Shrink on the phone,<br/>drop location data]
+  B[Floor plan] --> U --> S[(Private bucket)]
+  S --> P[Claude traces the plan]
+  P --> G[Geometry: scale, shared walls,<br/>no overlaps]
+  S --> R[Claude groups photos by room;<br/>finds colors, sizes, appliances]
+  G --> R --> D[Person reviews and corrects] --> V[Saved in one step]
+```
+
+- **Either input works alone.** With both, photos are matched to the rooms on the plan.
+- **Claude reports what it sees. Code decides where things go** (`lib/house/draft.ts`), so corrections are instant, free and never leave rooms overlapping.
+- **Scale**, best evidence first: a room the person measured, sizes printed on the plan, the home's square feet, a typical room. Anything not measured is labelled an estimate everywhere, including to the assistant.
+- **Exact positions.** Pictures are sent at a size the model does not resize, so an appliance's pin lands where it stands. This needs Claude 4.7 or later (`HOUSE_MODEL`).
+- **Limits.** Photos cannot give survey-grade sizes, and without a plan the arrangement of rooms is a guess to drag into place. It is a scaled model with real photos and colors, not a photorealistic scan. A true 3D scan needs the depth sensor on a Pro iPhone, which only a native app can use.
+- **Cost.** Roughly $0.20 to $0.50 for 24 photos and a plan, worked out from image sizes and list prices, not measured.
+
+## The forecast
 
 **Failure forecast.** Service life follows a Weibull distribution (shape 4) whose mean is the typical
 life for that kind of appliance, shortened for poor condition and conditional on the unit still
@@ -72,10 +95,12 @@ actuarial data. People can override both per appliance.
 | Risk | Control |
 |---|---|
 | One home reading another's data | Row-level security on every table. `tests/db/rls.test.sql` attempts it as a second user on every CI run. |
-| Service key misuse | Server-only modules. Used only for scan results, usage records, invites, member emails, push and reminders, after membership is checked. The bundle audit fails the build if it leaks. |
+| Service key misuse | Server-only modules. Used only for photo files, account deletion, scan results, usage records, invites, member emails, push and reminders, after membership is checked. The bundle audit fails the build if it leaks. |
 | Runaway AI cost | Monthly cap per home and hourly cap per person, summed in Postgres before every call. If the check fails, no call is made. Unknown models are priced high. |
 | Prompt injection | Read-only tools, proposals only, fields stripped of separators, output rendered as plain text |
-| Malicious uploads | Private bucket, per-home folders, type and size limits, file signature check. Re-encoding on the phone strips location data. |
+| Pictures of the inside of someone's home | Served only to signed-in members, checked twice, with no shareable links. Location data is removed on the phone. Floor plans, unmatched photos and photos of deleted rooms are erased within about two days. Appliance label photos are never stored. |
+| Malicious uploads | House photos are checked on the server for type, true dimensions and size. Members cannot write files to that bucket. |
+| People who leave | Deleting an account erases every home nobody else lives in, files first. A shared home stays and always keeps an owner. |
 | Server-side requests to internal hosts | Push endpoints must belong to a known push service |
 | Lost or shared phone | Signing out clears saved pages, chat and reminders on that device |
 | Forged cron calls | Bearer secret, constant-time comparison |
@@ -119,7 +144,7 @@ code that needs them.
 | 1,000 homes | Reminder job duration | Split by household range |
 | 10,000 homes | Database connections, region latency | Larger instance, read replica |
 | Any | One time zone for reminders | Store a zone per device and run hourly |
-| Any | Old scan photos | Delete after 90 days on a schedule |
+| Any | Old fridge scan photos | Delete after 90 days on a schedule |
 
 These are estimates; no load test has been run.
 
@@ -133,4 +158,5 @@ To be listed in the App Store and Google Play, wrap this app with Capacitor and 
 1. Native camera, barcode and push plugins. Web push does not work inside an iOS wrapper, so reminders need Apple's and Google's native services.
 2. Apple rejects apps that are only a website in a frame. Barcode scanning, widgets and native push are what justify the listing.
 3. You need an Apple developer account, a Google Play account, and a Mac or a cloud Mac build service.
-4. Account deletion inside the app is required by both stores. It is not built yet.
+4. Both stores require account deletion inside the app. It is in Settings.
+5. Selling subscriptions inside the app means using Apple's and Google's billing, so choose that before building payments.

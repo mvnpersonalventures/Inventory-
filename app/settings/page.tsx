@@ -24,6 +24,7 @@ export default async function SettingsPage() {
       </ul>
       <Reminders />
       <SignOut />
+      <Link href="/settings/account" className="block py-2 text-center text-sm text-muted underline">Delete account</Link>
     </div>
   );
 }

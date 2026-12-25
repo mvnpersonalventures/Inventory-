@@ -46,6 +46,9 @@ export const AreaUpdate = z.object({
   icon: z.string().max(40).optional(),
   parent_id: id.nullable().optional(),
   geometry: Geometry.nullable().optional(),
+  size_estimated: z.boolean().optional(),
+  floor_color: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
+  wall_color: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
 });
 
 export const AssetCreate = z.object({

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Camera, ChevronRight, Plus } from "lucide-react";
 import { AreaIcon } from "@/components/areas/icons";
 import { RiskLabel } from "@/components/assets/ForecastText";
+import { RoomPhotos } from "@/components/house/RoomPhotos";
 import { ItemList } from "@/components/items/ItemList";
 import { WorkRow } from "@/components/plan/WorkRow";
 import { loadHome } from "@/lib/home/load";
@@ -34,9 +35,15 @@ export default async function AreaPage({ params }: { params: Promise<{ areaId: s
       <header>
         <h1>{area.name}</h1>
         <p className="text-muted">
-          {parent ? <>In the <Link href={`/areas/${parent.id}`} className="underline">{parent.name}</Link></> : area.w ? `${area.w} × ${area.d} ft` : <Link href="/house" className="underline">Place it on your floor plan</Link>}
+          {parent ? <>In the <Link href={`/areas/${parent.id}`} className="underline">{parent.name}</Link></> : area.w ? `${area.size_estimated ? "About " : ""}${area.w} × ${area.d} ft${area.floor_material && area.floor_material !== "other" ? `, ${area.floor_material} floor` : ""}` : <Link href="/house" className="underline">Place it on your floor plan</Link>}
         </p>
       </header>
+
+      {area.kind !== "storage" && area.floor !== null && (
+        <RoomPhotos room={{ id: area.id, name: area.name }} photos={home.photos.filter((p) => p.area_id === area.id).map((p) => ({
+          ...p, pins: home.assets.flatMap((a) => (a.photo_id === p.id && a.pin_x !== null && a.pin_y !== null ? [{ id: a.id, name: a.name, x: a.pin_x, y: a.pin_y, level: a.forecast?.level ?? null }] : [])),
+        }))} />
+      )}
 
       {inside.length > 0 && (
         <ul className="rows">

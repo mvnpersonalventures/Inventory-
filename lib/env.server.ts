@@ -13,6 +13,8 @@ const ServerEnv = z.object({
   ANTHROPIC_API_KEY: optional,
   /** Photo recognition. */
   ANTHROPIC_MODEL: z.string().default("claude-sonnet-4-6"),
+  /** Builds the house from photos and plans. Positions are only exact on Claude 4.7 or later. */
+  HOUSE_MODEL: z.string().default("claude-opus-5-6"),
   /** The Ask assistant. */
   ASSISTANT_MODEL: z.string().default("claude-opus-5-6"),
   MONTHLY_SPEND_CAP_USD: z.coerce.number().default(25),

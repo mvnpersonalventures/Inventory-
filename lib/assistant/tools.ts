@@ -90,8 +90,8 @@ export function describeHome(home: Home, today: string, spec: { year_built: numb
   const assets = [...home.assets].sort((a, b) => (b.forecast?.risk12m ?? -1) - (a.forecast?.risk12m ?? -1));
   return [
     `Built ${spec.year_built ?? "unknown"}, ${spec.square_feet ?? "unknown"} sq ft.`,
-    "ROOMS name|floor|size ft|inside",
-    ...home.areas.map((a) => row(a.name, a.floor === null ? null : floorName(a.floor, top, attic), a.w ? `${a.w}x${a.d}` : null, name.get(a.parent_id ?? ""))),
+    "ROOMS name|floor|size ft (~ is an estimate from photos)|inside|flooring|photos",
+    ...home.areas.map((a) => row(a.name, a.floor === null ? null : floorName(a.floor, top, attic), a.w ? `${a.size_estimated ? "~" : ""}${a.w}x${a.d}` : null, name.get(a.parent_id ?? ""), a.floor_material, home.photos.filter((p) => p.area_id === a.id).length || null)),
     "APPLIANCES name|kind|room|age yr|condition|12-month failure chance|likely replacement (middle half of cases)|replacement cost|warranty until|notes",
     ...assets.map((a) => row(
       [a.name, a.brand, a.model].filter(Boolean).join(" "), a.kind, a.place, a.forecast?.ageYears.toFixed(1), a.condition,

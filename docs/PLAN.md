@@ -1,68 +1,58 @@
 # Product plan
 
-Rebuilt from the goal: *a virtual model of the entire house, with a to-do, inventory and maintenance
-list on top, managed as one home, that can answer real questions.*
+**The product is your real house, built from pictures.** Everything else is what you can do with it.
+Two decisions set this order: building from photos and floor plans is the core value, and the app is
+for sale to other households.
 
-## Where each goal stands
+## Built
 
-| Goal | Works today | What is missing |
-|---|---|---|
-| **Virtual model of the house** | Answer a few questions and get a 3D model. Move, resize, add rooms and floors. Rooms change colour when work is due. | Doors, windows, finishes and paint colours, room photos, placing an appliance exactly where it stands |
-| **When will my appliance fail?** | Yearly risk, likely window, cost and a 5-year savings figure for 20 kinds of appliance and system | Typing in every appliance is slow. Repairs don't affect the forecast. No recall alerts. |
-| **Remodelling rooms** | A remodel is one line with a cost, time and status | **The weakest area.** No budget breakdown, steps, quotes, photos or before-and-after layout |
-| **When do I replace the water filter?** | Upkeep is created with each appliance, rescheduled when done, with one reminder a day at most | It doesn't know whether you have the filter in the house |
-| **Pantry and fridge detail** | Photo scan, quantities, expiry dates, low-stock marks, shopping list | Bought items don't go into inventory. No staples list, barcode, receipt or video scan. |
-| **"I'm planning a BBQ"** | Checks stock and builds a list you add with one tap | Untested on the live model. No saved recipes or guest preferences. |
-| **"I have $10K"** | Uses age, risk, cost, rooms and ideas | Better answers need the remodel detail above |
-| **"I have 2 hours"** | Works in Ask, and free without AI on the To-do tab | Doesn't know your calendar or the weather |
-| **Mobile app** | Installs from the browser: camera, offline reading, push | App store listing, account deletion |
+| | |
+|---|---|
+| **House from photos, a floor plan, or both** | Rooms, real wall and floor colors, your photos on the walls of the 3D model, and appliances found in the pictures. You review before anything is saved. |
+| **Your real rooms** | Each room shows its photos, with appliances you can tap where they stand |
+| **Age from a label** | Photograph an appliance's label to fill in brand, model and age, which starts its failure forecast |
+| **On top of the house** | Replacement forecast, upkeep schedules, to-dos, inventory with fridge scans, shopping list, and Ask |
+| **For customers** | Private photos, account deletion, spending limits per home, family sharing |
 
-## The main finding
+## Now: prove the core
 
-The pieces exist but don't feed each other yet. The app becomes *one* home system when finishing
-something in one list updates the others. That comes first because it makes every later feature
-worth more, and it costs almost nothing in AI.
+The photo reading has never run on real pictures. Nothing below matters until it does.
 
-## Phases
+1. Connect real accounts and build **your own house**.
+2. Collect 10 different homes: old, new, apartment, open-plan, dark, cluttered. Plans should include a listing plan, a builder's drawing and a hand sketch.
+3. Score each one: rooms found, photos in the right room, appliances found and missed, sizes against a tape measure, minutes to a house you'd keep.
 
-### 0. Launch it for your own home
-Connect real accounts, then test 20 real questions and 10 real fridge photos.
-**Done when:** your family uses it for a week and the BBQ, $10K and 2-hour answers are ones you'd act on.
+**Go when:** 9 in 10 photos land in the right room, 9 in 10 large appliances are found, and setup takes under 15 minutes. These targets are proposals. Adjust them once you see results.
 
-### 1. Connect the lists
-- Tick "bought" and it goes into the right fridge or shelf.
-- Upkeep knows its supplies. *Water filter due in 2 weeks, none in the house: add to list?* Finishing the job uses one up.
-- Staples with a minimum amount, added to the list on their own when low.
-- Tell Ask what you did: *"I changed the furnace filter today."* You confirm, and it is logged.
-- Replacing an appliance retires the old one and starts the new one in one step.
+## Next: make the house better
 
-**Done when:** a filter goes from due, to list, to shelf, to installed without typing it twice.
+- **Trace over your plan.** Show it under the rooms so corrections take seconds.
+- **PDF plans**, without a screenshot.
+- **Guided capture.** The app walks you room by room and says what is missing.
+- **Doors, windows, stairs**, and rooms that aren't rectangles.
+- **Room record.** Paint names, flooring, manuals and receipts.
+- **Recall alerts** matched to brand and model.
+- **3D scanning on Pro iPhones** for measured rooms. Needs the native app, and could be the premium tier.
 
-### 2. Remodel workspace
-- A page per remodel: budget lines, planned against actual, steps, contractor quotes, photos.
-- Try a layout. Copy a floor, move walls, compare before and after in 3D, keep or discard.
-- Materials from room size: paint, flooring and trim quantities.
-- Budget planner: enter $10K, see ranked options side by side with the reason for each.
-- Room record: paint colours, flooring, finishes, manuals.
+## Before the first sale
 
-**Done when:** you can plan one real room from idea to finished budget in the app.
+| Needed | Why |
+|---|---|
+| Privacy policy and terms, checked by a lawyer | You store photos of the inside of people's homes and send them to Anthropic |
+| Error tracking and uptime alerts | You need to know before customers tell you |
+| Payments and plan limits | AI use is already metered per home. Photo setup is the costly moment, so price for it. |
+| Data export | Expected by customers and required in some places |
+| App Store and Google Play versions | Where people look for this. Also unlocks barcode scanning, widgets and 3D scanning. |
+| A final name, checked for trademarks | "Whole Home" is a placeholder |
 
-### 3. Faster to fill in
-- Photograph an appliance's rating plate to get brand, model, serial and age.
-- Walk through a room with photos and get its appliances suggested.
-- Grocery receipts, barcodes, and fridge video.
-- Recall alerts matched to brand and model.
+## After that: what people do with it
 
-**Done when:** a new home is set up in under 15 minutes.
-
-### 4. App stores and other families
-- App Store and Google Play versions, account deletion, data export.
-- Calendar and weather, so "next weekend" is real.
-- Seasonal upkeep by climate.
-- Home report for insurance or a sale.
-- Pricing, if you want to sell it. AI use is already metered per home.
+1. **Connect the lists.** Bought items go into inventory. A due filter checks whether you have one. Low staples add themselves to the list.
+2. **Easier pantry.** Receipts, barcodes, fridge video.
+3. **Remodel workspace.** Try layouts on your real rooms, with budgets, quotes and material quantities. Lower priority now, but a strong reason to upgrade.
+4. **Real weekends.** Calendar and weather in "what should I do Saturday".
 
 ## Decisions for you
 
-1. **Is Phase 2 more urgent than Phase 1?** If you have a remodel coming up, swap them. They don't depend on each other.
-2. **Family app or product to sell?** Selling moves account deletion, privacy policy and error tracking ahead of Phase 2.
+1. **Who is the first customer?** New homeowners have a floor plan and photos from the listing already, which makes setup nearly free of effort. That is my recommendation.
+2. **How will you charge?** A subscription fits upkeep and Ask. A one-time setup fee would cover the photo cost.

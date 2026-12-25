@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import * as webpush from "web-push";
+import { isCron } from "@/lib/cron";
 import { addDays, toIso } from "@/lib/dates";
 import { serverEnv } from "@/lib/env.server";
 import { buildReminder } from "@/lib/home/reminder";
@@ -9,11 +9,8 @@ export const maxDuration = 300;
 
 /** Daily, from Vercel Cron, which sends CRON_SECRET as a bearer token. */
 export async function GET(req: Request) {
+  if (!isCron(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const env = serverEnv();
-  const given = Buffer.from(req.headers.get("authorization") ?? "");
-  const wanted = Buffer.from(`Bearer ${env.CRON_SECRET}`);
-  if (!env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted))
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
   if (!env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT)
     return Response.json({ error: "Push keys are not configured" }, { status: 503 });
   webpush.setVapidDetails(env.VAPID_SUBJECT, env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);

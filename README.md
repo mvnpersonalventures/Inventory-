@@ -1,7 +1,7 @@
 # Whole Home
 
-Your whole home in one app: a 3D model of the house, the appliances in it and when
-they will likely fail, upkeep and projects, and an inventory of the fridge, pantry
+Photograph your rooms, add a floor plan, or both, and get a 3D model that looks like your
+house, with the appliances already in it. On top of that: when each one will likely fail, upkeep and projects, and an inventory of the fridge, pantry
 and everything else. Ask questions in plain words and get answers from your own records.
 
 - **What it does and what comes next:** [docs/PLAN.md](docs/PLAN.md)
@@ -12,7 +12,7 @@ Next.js 15, React 19, TypeScript, Tailwind, Supabase (Postgres, Auth, Storage), 
 ## Go live
 
 1. **Supabase.** Create a project. Run the files in `supabase/migrations/` in order, in the
-   SQL editor or with `supabase db push`. They also create the private photo bucket.
+   SQL editor or with `supabase db push`. They also create the two private photo buckets.
 2. **Sign-in email.** In Supabase, open Authentication, then Email Templates, and edit both
    *Magic Link* and *Confirm signup* so the body includes `{{ .Token }}`. The app asks for that
    code. Without it nobody can sign in to the installed iPhone app. Under URL Configuration,
@@ -20,7 +20,7 @@ Next.js 15, React 19, TypeScript, Tailwind, Supabase (Postgres, Auth, Storage), 
    inviting people, because the built-in sender allows only a few emails an hour.
 3. **Claude.** Create an API key at platform.claude.com.
 4. **Vercel.** Import the repo and add the variables from `.env.example`. Generate the push
-   keys with `npx web-push generate-vapid-keys`. `vercel.json` schedules the daily reminder.
+   keys with `npx web-push generate-vapid-keys`. `vercel.json` schedules the daily reminder and photo cleanup.
 5. **Phone.** Open the site. On iPhone: Share, then Add to Home Screen. On Android: Install app.
    Turn on Reminders in Settings.
 

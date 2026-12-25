@@ -13,3 +13,9 @@ grant usage on schema auth, public to anon,authenticated,service_role; grant exe
 alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
 alter default privileges in schema public grant all on sequences to anon,authenticated,service_role;
 insert into auth.users values ('00000000-0000-4000-8000-00000000000a','a@test.dev'),('00000000-0000-4000-8000-00000000000b','b@test.dev');
+
+create schema storage; grant usage on schema storage to anon,authenticated,service_role;
+create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+alter table storage.objects enable row level security; grant all on storage.objects to anon,authenticated,service_role;
+create function storage.foldername(n text) returns text[] language sql immutable as $$ select (string_to_array(n,'/'))[1:array_length(string_to_array(n,'/'),1)-1] $$;

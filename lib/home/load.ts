@@ -7,23 +7,25 @@ import type { Database } from "@/lib/supabase/types";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Tables = Database["public"]["Tables"];
-export type Area = Pick<Tables["areas"]["Row"], "id" | "name" | "icon" | "kind" | "parent_id" | "floor" | "x" | "y" | "w" | "d" | "is_default">;
+export type Area = Pick<Tables["areas"]["Row"], "id" | "name" | "icon" | "kind" | "parent_id" | "floor" | "x" | "y" | "w" | "d" | "is_default" | "size_estimated" | "floor_color" | "wall_color" | "floor_material">;
+export type Photo = Pick<Tables["area_photos"]["Row"], "id" | "area_id" | "width" | "height">;
 export type Asset = Tables["assets"]["Row"] & { place: string | null; forecast: Forecast | null };
 export type Task = Tables["maintenance_tasks"]["Row"];
 export type Project = Tables["projects"]["Row"];
 
 /** Everything about the building. RLS limits it to the caller's household. */
 export async function loadHome(db: Db, householdId: string, today: string) {
-  const [areas, assets, tasks, projects] = await Promise.all([
-    db.from("areas").select("id, name, icon, kind, parent_id, floor, x, y, w, d, is_default")
+  const [areas, assets, tasks, projects, photos] = await Promise.all([
+    db.from("areas").select("id, name, icon, kind, parent_id, floor, x, y, w, d, is_default, size_estimated, floor_color, wall_color, floor_material")
       .eq("household_id", householdId).order("sort_order").order("name"),
     db.from("assets").select("*").eq("household_id", householdId).is("retired_at", null).order("name"),
     db.from("maintenance_tasks").select("*").eq("household_id", householdId).order("next_due_on"),
     db.from("projects").select("*").eq("household_id", householdId).neq("status", "done")
       .order("priority").order("created_at"),
+    db.from("area_photos").select("id, area_id, width, height").eq("household_id", householdId).not("area_id", "is", null).order("position").order("created_at").order("id"),
   ]);
   // An empty screen would read as "nothing to do", so surface the failure.
-  const error = areas.error ?? assets.error ?? tasks.error ?? projects.error;
+  const error = areas.error ?? assets.error ?? tasks.error ?? projects.error ?? photos.error;
   if (error) throw new Error(`Couldn't load your home: ${error.message}`);
 
   const placeName = new Map(areas.data!.map((a) => [a.id, a.name]));
@@ -47,6 +49,6 @@ export async function loadHome(db: Db, householdId: string, today: string) {
       due: p.due_on, minutes: p.est_minutes, cost: p.est_cost, priority: p.priority,
     })),
   ];
-  return { areas: areas.data! as Area[], assets: live, tasks: activeTasks, projects: projects.data!, work };
+  return { areas: areas.data! as Area[], assets: live, tasks: activeTasks, projects: projects.data!, photos: photos.data! as Photo[], work };
 }
 export type Home = Awaited<ReturnType<typeof loadHome>>;

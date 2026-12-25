@@ -1,6 +1,5 @@
 import { withBody, dbFail } from "@/lib/api";
-import { addDays } from "@/lib/dates";
-import { kindOf } from "@/lib/home/catalog";
+import { starterTasks } from "@/lib/home/upkeep";
 import { today } from "@/lib/today";
 import { AssetCreate } from "@/lib/schemas/home";
 
@@ -11,18 +10,8 @@ export async function POST(req: Request) {
       .insert({ ...body, household_id: household.household_id }).select("id").single();
     if (error) return dbFail(error);
 
-    const now = await today();
-    const tasks = kindOf(body.kind).maintenance.map((m, i) => {
-      // We don't know when it was last done. Count from installation if that
-      // is recent; otherwise ask soon, spaced out so one new appliance
-      // doesn't fill a whole weekend.
-      const fromInstall = body.installed_on ? addDays(body.installed_on, m.days) : null;
-      return {
-        household_id: household.household_id, asset_id: asset.id, area_id: null, title: m.title,
-        interval_days: m.days, est_minutes: m.minutes, est_cost: m.cost, supplies: m.supplies ?? null,
-        next_due_on: fromInstall && fromInstall > now ? fromInstall : addDays(now, Math.min(7 + i * 14, m.days)),
-      };
-    });
+    const tasks = starterTasks(body.kind, body.installed_on, await today())
+      .map((t) => ({ household_id: household.household_id, asset_id: asset.id, area_id: null, ...t }));
     if (tasks.length) {
       const added = await db.from("maintenance_tasks").insert(tasks);
       if (added.error) {

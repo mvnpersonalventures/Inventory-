@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Camera, Plus } from "lucide-react";
 import { AREA_ICON_OPTIONS } from "@/components/areas/icons";
 import { Sheet } from "@/components/ui/Sheet";
 import { api, messageOf } from "@/lib/client";
@@ -42,7 +42,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
 
   const clashes = (id: string, g: Geometry) => placed.some((o) => o.id !== id && o.floor === g.floor && overlaps(o, g));
 
-  async function save(id: string, patch: { name?: string; icon?: string; parent_id?: string | null; geometry?: Geometry | null }) {
+  async function save(id: string, patch: { name?: string; icon?: string; parent_id?: string | null; geometry?: Geometry | null; size_estimated?: boolean; floor_color?: string; wall_color?: string }) {
     const before = areas;
     const { geometry, ...rest } = patch;
     const flat = geometry === undefined ? {} : geometry ?? { floor: null, x: null, y: null, w: null, d: null };
@@ -59,7 +59,9 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
 
   function place(id: string, geometry: Geometry) {
     if (clashes(id, geometry)) return setError("Rooms can't overlap. Make space first.");
-    void save(id, { geometry });
+    const old = placed.find((a) => a.id === id);
+    // Once someone sets a size, it is no longer a guess.
+    void save(id, { geometry, ...(old && (old.w !== geometry.w || old.d !== geometry.d) ? { size_estimated: false } : {}) });
   }
 
   /** First free spot on this floor for a new room. */
@@ -113,7 +115,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
   }
 
   async function remove(a: Area) {
-    if (!confirm(`Delete ${a.name}? Its inventory is deleted too. Appliances are kept.`)) return;
+    if (!confirm(`Delete ${a.name}? Its photos and inventory are deleted too. Appliances are kept.`)) return;
     try {
       await api(`/api/areas/${a.id}`, "DELETE");
       setAreas((list) => list.filter((x) => x.id !== a.id).map((x) => (x.parent_id === a.id ? { ...x, parent_id: null } : x)));
@@ -123,7 +125,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
   }
 
   async function startOver() {
-    if (!confirm("Clear the floor plan and answer the setup questions again? Rooms and everything in them are kept.")) return;
+    if (!confirm("Clear the floor plan and build it again? Your rooms, photos and everything in them are kept.")) return;
     try { await api("/api/house", "DELETE"); router.refresh(); } catch (e) { setError(messageOf(e)); }
   }
 
@@ -169,7 +171,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
               <text y={top} fontSize={font} textAnchor="middle" fontWeight={600} fill="rgb(var(--fg))" pointerEvents="none">
                 {lines.map((l, i) => <tspan key={i} x={g.x + g.w / 2} dy={i ? font * 1.05 : 0}>{l}</tspan>)}
               </text>
-              <text x={g.x + g.w / 2} y={top + font * lines.length * 1.05} fontSize={font * 0.8} textAnchor="middle" fill="rgb(var(--muted))" pointerEvents="none">{g.w} × {g.d} ft</text>
+              <text x={g.x + g.w / 2} y={top + font * lines.length * 1.05} fontSize={font * 0.8} textAnchor="middle" fill="rgb(var(--muted))" pointerEvents="none">{a.size_estimated && drag?.id !== a.id ? "~" : ""}{g.w} × {g.d} ft</text>
               {on && (
                 <g onPointerDown={(e) => down(e, a, "resize")} className="cursor-nwse-resize touch-none">
                   <circle cx={g.x + g.w} cy={g.y + g.d} r={view.w / 16} fill="transparent" />
@@ -212,6 +214,12 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
                 </select>
               </div>
             )}
+            {isPlaced(selected) && ([["floor_color", "Floor color"], ["wall_color", "Wall color"]] as const).map(([k, label]) => (
+              <div key={k}>
+                <label className="label" htmlFor={k}>{label}</label>
+                <input id={k} type="color" className="input h-11 p-1" defaultValue={selected[k] ?? "#d8d2c4"} onBlur={(e) => { if (e.target.value !== (selected[k] ?? "#d8d2c4")) void save(selected.id, { [k]: e.target.value }); }} />
+              </div>
+            ))}
           </div>
           <div className="flex gap-2">
             <Link href={`/areas/${selected.id}`} className="btn-secondary flex-1">Open room</Link>
@@ -254,7 +262,8 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
       )}
 
       <div className="flex gap-2">
-        <button type="button" className="btn-secondary flex-1" onClick={() => setAdding(true)}><Plus size={18} /> Add room or storage</button>
+        <button type="button" className="btn-secondary flex-1" onClick={() => setAdding(true)}><Plus size={18} /> Add room</button>
+        <Link href="/house/photos" className="btn-secondary flex-1"><Camera size={18} aria-hidden /> Add photos</Link>
         <button type="button" className="btn text-muted" onClick={startOver}>Start over</button>
       </div>
 
