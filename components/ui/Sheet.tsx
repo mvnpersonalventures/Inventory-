@@ -16,7 +16,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
       aria-label={title}
-      className="m-0 mt-auto w-full max-w-2xl max-h-[88dvh] sm:mx-auto sm:mb-auto rounded-t-3xl sm:rounded-3xl bg-bg text-fg p-0 backdrop:bg-black/50"
+      className="!m-0 !mt-auto w-full max-w-2xl max-h-[88dvh] sm:!mx-auto sm:!mb-auto rounded-t-3xl sm:rounded-3xl bg-bg text-fg p-0 backdrop:bg-black/50"
     >
       <div className="p-5 space-y-4" style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}>
         <div className="flex items-center justify-between">

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "@/components/ui/Toast";
+import { api, messageOf } from "@/lib/client";
 
 type Item = {
   id?: string;
@@ -72,12 +74,10 @@ export function ItemForm({
 
   async function remove() {
     if (!item.id) return;
-    if (!confirm("Delete this item?")) return;
-    const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-    if (res.ok) {
-      router.push(`/areas/${form.area_id}`);
-      router.refresh();
-    } else setError("Couldn't delete. Try again.");
+    try { await api(`/api/items/${item.id}`, "DELETE"); } catch (e) { return setError(messageOf(e)); }
+    router.push(`/areas/${item.area_id}`);
+    router.refresh();
+    toast(`${item.name} deleted.`, { label: "Undo", run: () => void api(`/api/items/${item.id}/restore`, "POST").then(() => router.refresh(), (e) => toast(messageOf(e))) });
   }
 
   return (

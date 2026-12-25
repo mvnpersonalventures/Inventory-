@@ -48,6 +48,11 @@ export function ShoppingList({ items, needs, places }: { items: Row[]; needs: Ne
     setFlipped(({ [r.id]: _, ...rest }) => rest);
   }
 
+  async function remove(r: Row) {
+    if (!(await run(() => api(`/api/shopping-list/${r.id}`, "DELETE")))) return;
+    if (!bought(r)) toast(`${r.name} removed.`, { label: "Undo", run: () => void add({ name: r.name, quantity: r.quantity, unit: r.unit, task_id: r.task_id }) });
+  }
+
   const row = (r: Row) => (
     <li key={r.id} className="row">
       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -56,7 +61,7 @@ export function ShoppingList({ items, needs, places }: { items: Row[]; needs: Ne
           {r.auto && !bought(r) && <span className="block text-sm text-muted">Running low</span>}
         </span>
       </label>
-      <button type="button" onClick={() => run(() => api(`/api/shopping-list/${r.id}`, "DELETE"))} className="-m-2 min-h-11 p-2 text-sm text-muted hover:text-danger" aria-label={`Remove ${r.name}`}>Remove</button>
+      <button type="button" onClick={() => remove(r)} className="-m-2 min-h-11 p-2 text-sm text-muted hover:text-danger" aria-label={`Remove ${r.name}`}>Remove</button>
     </li>
   );
 

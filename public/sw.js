@@ -4,7 +4,7 @@
 
 const STATIC = "static-v3";
 const PAGES = "pages-v3"; // private: cleared on sign-out (see SignOut.tsx)
-const KEEP_OFFLINE = ["/", "/plan", "/inventory", "/shopping-list"];
+const KEEP_OFFLINE = ["/", "/plan", "/inventory", "/shopping-list", "/info"];
 
 self.addEventListener("install", () => self.skipWaiting());
 

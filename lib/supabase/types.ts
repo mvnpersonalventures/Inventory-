@@ -159,8 +159,14 @@ export type Database = {
         Update: { id?: string; created_at?: string; updated_at?: string; household_id?: string; title?: string; area_id?: string | null; asset_id?: string | null; kind?: "todo" | "repair" | "remodel"; status?: "idea" | "planned" | "in_progress" | "done"; priority?: number; est_minutes?: number | null; est_cost?: number | null; due_on?: string | null; notes?: string | null; completed_at?: string | null; created_by?: string | null };
         Relationships: [];
       };
+      home_notes: {
+        Row: { id: string; household_id: string; title: string; body: string | null; phone: string | null; urgent: boolean; created_at: string; updated_at: string };
+        Insert: { household_id: string; title: string; body?: string | null; phone?: string | null; urgent?: boolean };
+        Update: { title?: string; body?: string | null; phone?: string | null; urgent?: boolean };
+        Relationships: [];
+      };
       push_subscriptions: {
-        Row: { created_at: string; endpoint: string; user_id: string; household_id: string; p256dh: string; auth: string; last_notified_on: string | null };
+        Row: { created_at: string; endpoint: string; user_id: string; household_id: string | null; p256dh: string; auth: string; last_notified_on: string | null };
         Insert: { endpoint: string; user_id: string; household_id: string; p256dh: string; auth: string; last_notified_on?: string | null; created_at?: string };
         Update: { created_at?: string; endpoint?: string; user_id?: string; household_id?: string; p256dh?: string; auth?: string; last_notified_on?: string | null };
         Relationships: [];
@@ -173,6 +179,8 @@ export type Database = {
       put_away: { Args: { p_row: string; p_area: string | null; p_today: string }; Returns: undefined };
       undo_maintenance: { Args: { p_task: string }; Returns: boolean };
       replace_asset: { Args: { p_asset: string; p_installed: string; p_brand: string | null; p_model: string | null; p_today: string }; Returns: string | null };
+      manage_member: { Args: { p_household: string; p_user: string; p_action: "remove" | "owner" }; Returns: "ok" | "forbidden" | "missing" | "alone" };
+      delete_area: { Args: { p_area: string; p_move_to: string | null }; Returns: boolean };
       complete_maintenance: { Args: { p_task: string; p_done_on: string; p_cost?: number | null }; Returns: string | null };
       save_house: { Args: { p_household: string; p: { [key: string]: object[] } }; Returns: undefined };
       homes_only_mine: { Args: { p_user: string }; Returns: string[] };

@@ -12,7 +12,9 @@ function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function send(e: React.FormEvent) {
+  const [resent, setResent] = useState(false);
+
+  async function send(e: React.SyntheticEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
@@ -21,7 +23,7 @@ function SignInForm() {
     });
     setBusy(false);
     if (error) setError(error.status === 429 ? "Too many tries. Wait a minute, then try again." : "Couldn't send the email. Check the address and try again.");
-    else setSent(true);
+    else { setResent(sent); setSent(true); }
   }
 
   async function verify(e: React.FormEvent<HTMLFormElement>) {
@@ -38,7 +40,7 @@ function SignInForm() {
   if (sent) {
     return (
       <form onSubmit={verify} className="space-y-4">
-        <p>We emailed a code to <strong>{email}</strong>.</p>
+        <p role="status">{resent ? "We sent a new code" : "We emailed a code"} to <strong>{email}</strong>. It can take a minute. Check spam too.</p>
         <div>
           <label className="label" htmlFor="code">Code</label>
           {/* A code, not only a link: on iPhone, email links open in Safari and
@@ -47,7 +49,8 @@ function SignInForm() {
         </div>
         {error && <p role="alert" className="text-danger text-sm">{error}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
-        <button type="button" className="btn w-full text-muted" onClick={() => { setSent(false); setError(null); }}>Use a different email</button>
+        <button type="button" className="btn-secondary w-full" disabled={busy} onClick={send}>Send a new code</button>
+        <button type="button" className="btn w-full text-muted" onClick={() => { setSent(false); setResent(false); setError(null); }}>Use a different email</button>
       </form>
     );
   }

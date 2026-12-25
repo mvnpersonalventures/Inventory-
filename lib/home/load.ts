@@ -23,7 +23,7 @@ export async function loadHome(db: Db, householdId: string, today: string) {
     db.from("projects").select("*").eq("household_id", householdId).neq("status", "done")
       .order("priority").order("created_at"),
     db.from("area_photos").select("id, area_id, width, height").eq("household_id", householdId).not("area_id", "is", null).order("position").order("created_at").order("id"),
-    db.from("shopping_list_items").select("task_id").eq("household_id", householdId).is("completed_at", null).not("task_id", "is", null),
+    db.from("shopping_list_items").select("task_id").eq("household_id", householdId).is("stocked_at", null).not("task_id", "is", null),
   ]);
   // An empty screen would read as "nothing to do", so surface the failure.
   const error = areas.error ?? assets.error ?? tasks.error ?? projects.error ?? photos.error ?? listed.error;

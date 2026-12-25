@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Camera, ChevronRight, Images, Map as MapIcon, X } from "lucide-react";
@@ -10,20 +10,23 @@ import { api, messageOf } from "@/lib/client";
 import { floorName } from "@/lib/home/layout";
 import { addPhotos, layout, planRooms, type DraftRoom, type KnownWidth } from "@/lib/house/draft";
 import type { PhotoFindings, PlanReading } from "@/lib/house/reading";
+import { loadDraft, saveDraft } from "@/lib/house/saved-draft";
 import { preparePhoto } from "@/lib/photo";
 import { MAX_PLANS, MAX_ROOM_PHOTOS } from "@/lib/schemas/house";
 import { cn } from "@/lib/utils";
 
 type Kind = "room" | "plan";
-type Picked = { key: string; kind: Kind; preview: string; photo: File; thumb: File };
+/** Photos from a resumed draft are already uploaded, so they have no files. */
+type Picked = { key: string; kind: Kind; preview: string; photo?: File; thumb?: File };
 type Edit = { name?: string; floor?: number; w?: number; d?: number; out?: boolean };
+type Choices = { measured: KnownWidth | null; edits: Record<string, Edit>; moved: Record<string, string>; off: number[] };
 type Result = { plan: PlanReading | null; found: PhotoFindings | null };
 
 /**
  * Builds or extends the house from room photos, floor plans, or both.
  * `known` are rooms already on the plan. `only` limits the photos to one room.
  */
-export function HouseBuilder({ known, only }: { known: DraftRoom[]; only?: { id: string; name: string } }) {
+export function HouseBuilder({ homeId, known, only }: { homeId: string; known: DraftRoom[]; only?: { id: string; name: string } }) {
   const router = useRouter();
   const [picked, setPicked] = useState<Picked[]>([]);
   const [sqft, setSqft] = useState("");
@@ -33,6 +36,25 @@ export function HouseBuilder({ known, only }: { known: DraftRoom[]; only?: { id:
   // Kept between tries, so a retry never uploads or pays for the same thing twice.
   const uploaded = useRef(new Map<string, string>());
   const planRead = useRef<{ key: string; reading: PlanReading } | null>(null);
+
+  const draftKey = `${homeId}:${only?.id ?? "house"}`;
+  const [choices, setChoices] = useState<Choices | undefined>();
+
+  // After mounting, because the server can't know what this phone has saved.
+  useEffect(() => {
+    const draft = loadDraft<Result, Choices>(draftKey);
+    if (!draft) return;
+    for (const p of draft.photos) uploaded.current.set(p.id, p.id);
+    if (draft.result.plan) planRead.current = { key: draft.photos.filter((p) => p.kind === "plan").map((p) => p.id).join(), reading: draft.result.plan };
+    setPicked(draft.photos.map((p) => ({ key: p.id, kind: p.kind, preview: `/api/photos/${p.id}?small` })));
+    setSqft(draft.sqft);
+    setChoices(draft.review);
+    setResult(draft.result);
+  }, [draftKey]);
+
+  function keep(result: Result, review?: Choices) {
+    saveDraft(draftKey, { at: Date.now(), sqft, result, review, photos: picked.map((p) => ({ id: uploaded.current.get(p.key)!, kind: p.kind })) });
+  }
 
   const of = (kind: Kind) => picked.filter((p) => p.kind === kind);
   const limit = { room: MAX_ROOM_PHOTOS, plan: MAX_PLANS };
@@ -58,6 +80,8 @@ export function HouseBuilder({ known, only }: { known: DraftRoom[]; only?: { id:
 
   async function read() {
     setError(null);
+    // A locked phone drops the connection halfway through a reading.
+    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
       const waiting = picked.filter((p) => !uploaded.current.has(p.key));
       let done = 0;
@@ -66,8 +90,8 @@ export function HouseBuilder({ known, only }: { known: DraftRoom[]; only?: { id:
       await Promise.all(Array.from({ length: 3 }, async () => {
         for (let p = queue.shift(); p; p = queue.shift()) {
           const form = new FormData();
-          form.set("photo", p.photo);
-          form.set("thumb", p.thumb);
+          form.set("photo", p.photo!);
+          form.set("thumb", p.thumb!);
           uploaded.current.set(p.key, (await api<{ id: string }>("/api/photos", "POST", form)).id);
           setStep(`Uploading ${++done} of ${waiting.length}`);
         }
@@ -89,16 +113,20 @@ export function HouseBuilder({ known, only }: { known: DraftRoom[]; only?: { id:
         const names = plan ? planRooms(plan, { sqft: area }).rooms.map((r) => r.name) : known.map((r) => r.name);
         found = await api<PhotoFindings>("/api/house/read-photos", "POST", { photo_ids: ids("room"), rooms: names, only: only?.name ?? null });
       }
+      setChoices(undefined);
       setResult({ plan, found });
+      keep({ plan, found });
       window.scrollTo(0, 0);
     } catch (e) { setError(messageOf(e)); }
+    void awake?.release().catch(() => null);
     setStep(null);
   }
 
   if (result) {
     const previews = new Map(picked.map((p) => [uploaded.current.get(p.key)!, p.preview]));
-    return <Review known={known} only={only} result={result} sqft={area} previews={previews} onBack={() => setResult(null)}
-      onSaved={() => { router.push(only ? `/areas/${only.id}` : "/"); router.refresh(); }} />;
+    return <Review known={known} only={only} result={result} sqft={area} previews={previews} saved={choices} onChange={(c) => keep(result, c)}
+      onBack={() => { saveDraft(draftKey, null); setResult(null); }}
+      onSaved={() => { saveDraft(draftKey, null); router.push(only ? `/areas/${only.id}` : "/"); router.refresh(); }} />;
   }
 
   const rooms = of("room");
@@ -183,16 +211,20 @@ function Thumb({ src, alt, className }: { src?: string; alt: string; className?:
 
 // ------------------------------------------------------------------- review
 
-function Review({ known, only, result, sqft, previews, onBack, onSaved }: {
-  known: DraftRoom[]; only?: { id: string; name: string }; result: Result; sqft: number | null; previews: Map<string, string>; onBack: () => void; onSaved: () => void;
+function Review({ known, only, result, sqft, previews, saved, onChange, onBack, onSaved }: {
+  known: DraftRoom[]; only?: { id: string; name: string }; result: Result; sqft: number | null; previews: Map<string, string>; saved?: Choices; onChange: (c: Choices) => void; onBack: () => void; onSaved: () => void;
 }) {
-  const [measured, setMeasured] = useState<KnownWidth | null>(null);
-  const [edits, setEdits] = useState<Record<string, Edit>>({});
-  const [moved, setMoved] = useState<Record<string, string>>({}); // photo id to room key
-  const [off, setOff] = useState<Set<number>>(new Set()); // appliances to leave out
+  const [measured, setMeasured] = useState<KnownWidth | null>(saved?.measured ?? null);
+  const [edits, setEdits] = useState<Record<string, Edit>>(saved?.edits ?? {});
+  const [moved, setMoved] = useState<Record<string, string>>(saved?.moved ?? {}); // photo id to room key
+  const [off, setOff] = useState<Set<number>>(new Set(saved?.off)); // appliances to leave out
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const report = useRef(onChange);
+  useEffect(() => { report.current = onChange; });
+  useEffect(() => { report.current({ measured, edits, moved, off: [...off] }); }, [measured, edits, moved, off]);
 
   const { rooms, all, scale } = useMemo(() => {
     const plan = result.plan ? planRooms(result.plan, { sqft, known: measured }) : null;

@@ -82,6 +82,13 @@ export const TaskCreate = z.object({
 export const TaskUpdate = patchOf(TaskCreate);
 export const TaskComplete = z.object({ done_on: date, cost: money.nullable().default(null) });
 
+export const NoteBody = z.object({
+  title: text(80),
+  body: text(2000).nullable().default(null),
+  phone: z.string().trim().regex(/^[0-9+()\-. x#*,]{3,40}$/i, "use digits").nullable().default(null),
+  urgent: z.boolean().default(false),
+});
+
 export const ProjectCreate = z.object({
   title: text(120),
   kind: z.enum(["todo", "repair", "remodel"]).default("todo"),

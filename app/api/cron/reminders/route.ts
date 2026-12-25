@@ -27,7 +27,9 @@ export async function GET(req: Request) {
     if (error) throw new Error(error.message);
     if (subs.length === 0) break;
 
-    const homes = [...new Set(subs.map((s) => s.household_id))];
+    const people = await db.from("household_members").select("user_id, household_id").in("user_id", [...new Set(subs.map((s) => s.user_id))]);
+    if (people.error) throw new Error(people.error.message);
+    const homes = [...new Set(people.data.map((m) => m.household_id))];
     const messages = new Map(await Promise.all(homes.map(async (id) => {
       const [tasks, assets, food] = await Promise.all([
         db.from("maintenance_tasks").select("title, next_due_on, asset_id").eq("household_id", id).lte("next_due_on", today).gte("next_due_on", addDays(today, -30)),
@@ -40,7 +42,10 @@ export async function GET(req: Request) {
     })));
 
     await Promise.all(subs.map(async (s) => {
-      const { tasks, food } = messages.get(s.household_id)!;
+      // One message a day, covering every home they belong to.
+      const theirs = people.data.filter((m) => m.user_id === s.user_id).map((m) => messages.get(m.household_id)!);
+      const tasks = theirs.flatMap((h) => h.tasks);
+      const food = theirs.flatMap((h) => h.food);
       const message = buildReminder(tasks, food, s.last_notified_on, today);
       // Mark first: a crash then costs one reminder instead of sending repeats.
       const mark = await db.from("push_subscriptions").update({ last_notified_on: today }).eq("endpoint", s.endpoint);

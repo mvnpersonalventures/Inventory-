@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { pageContext } from "@/lib/page";
 import { ItemForm } from "@/components/items/ItemForm";
 
 export default async function NewItemPage({
@@ -8,8 +8,8 @@ export default async function NewItemPage({
   searchParams: Promise<{ area?: string }>;
 }) {
   const { area } = await searchParams;
-  const supabase = await createClient();
-  const { data: areas } = await supabase.from("areas").select("id, name").order("sort_order");
+  const { db, household } = await pageContext();
+  const { data: areas } = await db.from("areas").select("id, name").eq("household_id", household.household_id).order("sort_order");
   if (!areas || areas.length === 0) redirect("/onboarding");
   const areaId = area && areas.some((a) => a.id === area) ? area : areas[0]!.id;
   return (

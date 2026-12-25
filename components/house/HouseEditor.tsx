@@ -114,12 +114,13 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
     place(a.id, g);
   }
 
-  async function remove(a: Area) {
-    if (!confirm(`Delete ${a.name}? Its photos and inventory are deleted too. Appliances are kept.`)) return;
+  const [removing, setRemoving] = useState<Area | null>(null);
+  async function remove(a: Area, to: string | null) {
     try {
-      await api(`/api/areas/${a.id}`, "DELETE");
-      setAreas((list) => list.filter((x) => x.id !== a.id).map((x) => (x.parent_id === a.id ? { ...x, parent_id: null } : x)));
+      await api(`/api/areas/${a.id}${to ? `?move_to=${to}` : ""}`, "DELETE");
+      setAreas((list) => list.filter((x) => x.id !== a.id).map((x) => (x.parent_id === a.id ? { ...x, parent_id: to } : x)));
       setSelected(null);
+      setRemoving(null);
       router.refresh();
     } catch (e) { setError(messageOf(e)); }
   }
@@ -223,7 +224,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
           </div>
           <div className="flex gap-2">
             <Link href={`/areas/${selected.id}`} className="btn-secondary flex-1">Open room</Link>
-            <button type="button" className="btn-danger" onClick={() => remove(selected)}>Delete</button>
+            <button type="button" className="btn-danger" onClick={() => { setError(null); setRemoving(selected); }}>Delete</button>
           </div>
         </section>
       )}
@@ -266,6 +267,21 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
         <Link href="/house/photos" className="btn-secondary flex-1"><Camera size={18} aria-hidden /> Add photos</Link>
         <button type="button" className="btn text-muted" onClick={startOver}>Start over</button>
       </div>
+
+      {removing && (
+        <Sheet title={`Delete ${removing.name}?`} onClose={() => setRemoving(null)}>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void remove(removing, (new FormData(e.currentTarget).get("to") as string) || null); }}>
+            <div><label className="label" htmlFor="move-to">Move what&apos;s in it to</label>
+              <select id="move-to" name="to" className="input" defaultValue={removing.parent_id ?? areas.find((a) => a.id !== removing.id && a.kind === removing.kind)?.id ?? ""}>
+                {areas.filter((a) => a.id !== removing.id && (removing.kind === "storage" || a.kind !== "storage")).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                <option value="">Nowhere. Delete its inventory too</option>
+              </select></div>
+            <p className="text-sm text-muted">Photos of this room are deleted.</p>
+            {error && <p role="alert" className="text-danger text-sm">{error}</p>}
+            <button className="btn-danger w-full">Delete room</button>
+          </form>
+        </Sheet>
+      )}
 
       {adding && (
         <Sheet title="Add to your house" onClose={() => setAdding(false)}>

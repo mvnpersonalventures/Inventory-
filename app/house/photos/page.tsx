@@ -16,5 +16,5 @@ export default async function AddPhotosPage({ searchParams }: { searchParams: Pr
   }]));
   if (known.length === 0) redirect("/house");
   const only = known.find((r) => r.key === room);
-  return <HouseBuilder known={known} only={only && { id: only.key, name: only.name }} />;
+  return <HouseBuilder homeId={household.household_id} known={known} only={only && { id: only.key, name: only.name }} />;
 }

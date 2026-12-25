@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { pageContext } from "@/lib/page";
 import { ScanFlow } from "@/components/scan/ScanFlow";
 
 export default async function ScanAreaPage({
@@ -8,11 +8,12 @@ export default async function ScanAreaPage({
   params: Promise<{ areaId: string }>;
 }) {
   const { areaId } = await params;
-  const supabase = await createClient();
-  const { data: area } = await supabase
+  const { db, household } = await pageContext();
+  const { data: area } = await db
     .from("areas")
     .select("id, name, household_id")
     .eq("id", areaId)
+    .eq("household_id", household.household_id)
     .maybeSingle();
   if (!area) notFound();
   return (

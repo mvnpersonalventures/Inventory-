@@ -22,7 +22,9 @@ Next.js 15, React 19, TypeScript, Tailwind, Supabase (Postgres, Auth, Storage), 
 3. **Claude.** Create an API key at platform.claude.com.
 4. **Vercel.** Import the repo and add the variables from `.env.example`. Generate the push
    keys with `npx web-push generate-vapid-keys`. `vercel.json` schedules the daily reminder and photo cleanup.
-5. **Phone.** Open the site. On iPhone: Share, then Add to Home Screen. On Android: Install app.
+5. **Check.** Set `SHOW_SETUP_CHECK=1`, deploy, sign in and open Settings, then Setup check. It tests
+   the database, photo storage, Claude and reminders, and says what to fix. Remove it before launch.
+6. **Phone.** Open the site. On iPhone: Share, then Add to Home Screen. On Android: Install app.
    Turn on Reminders in Settings.
 
 ## Develop

@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { api, messageOf } from "@/lib/client";
-import { formatDate } from "@/lib/dates";
+import { addDays, formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { shrinkPhoto } from "@/lib/photo";
 import { ASSET_KINDS, CATALOG, kindOf, type AssetKindKey } from "@/lib/home/catalog";
 import type { Database } from "@/lib/supabase/types";
@@ -18,6 +19,7 @@ export function AssetForm({ asset, areas, areaId }: { asset?: Row; areas: { id: 
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [label, setLabel] = useState<{ busy?: boolean; note?: string; error?: string }>({});
+  const [age, setAge] = useState<number | null>(null);
   const info = kindOf(kind);
   const shortName = info.label.replace(/ \(.*/, "");
 
@@ -87,14 +89,22 @@ export function AssetForm({ asset, areas, areaId }: { asset?: Row; areas: { id: 
             <option value="">Whole house</option>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </Field>
-        <Field id="installed_on" label="Installed"><input id="installed_on" name="installed_on" type="date" className="input" defaultValue={asset?.installed_on ?? ""} /></Field>
+        <Field id="installed_on" label="Installed"><input id="installed_on" name="installed_on" type="date" className="input" defaultValue={asset?.installed_on ?? ""} onChange={() => setAge(null)} /></Field>
         <Field id="condition" label="Condition">
           <select id="condition" name="condition" className="input" defaultValue={asset?.condition ?? "good"}>
             <option value="good">Working well</option><option value="fair">Showing its age</option><option value="poor">Acting up</option>
           </select>
         </Field>
       </div>
-      <p className="text-sm text-muted">A rough install date is fine. It drives the replacement forecast.</p>
+      <div className="space-y-2" role="group" aria-label="About how old is it?">
+        <p className="text-sm text-muted">Don&apos;t know the date? About how old is it?</p>
+        <div className="flex flex-wrap gap-2">
+          {([[0, "New"], [3, "3 years"], [5, "5"], [10, "10"], [15, "15"], [20, "20+"]] as const).map(([years, text]) => (
+            <button key={years} type="button" className={cn("chip", age === years && "chip-on")} aria-pressed={age === years}
+              onClick={() => { setAge(years); (form.current!.elements.namedItem("installed_on") as HTMLInputElement).value = addDays(new Date().toISOString().slice(0, 10), -Math.round(years * 365.25)); }}>{text}</button>
+          ))}
+        </div>
+      </div>
       <details open={Boolean(asset)}>
         <summary className="cursor-pointer font-medium py-2">Brand, cost and warranty</summary>
         <div className="grid grid-cols-2 gap-3 mt-2">

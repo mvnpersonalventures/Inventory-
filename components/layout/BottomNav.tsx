@@ -6,7 +6,7 @@ import { Home, ListChecks, MessageCircle, Package, Settings } from "lucide-react
 import { cn } from "@/lib/utils";
 
 const tabs = [
-  { href: "/", label: "Home", icon: Home, also: ["/house", "/assets"] },
+  { href: "/", label: "Home", icon: Home, also: ["/house", "/assets", "/info"] },
   { href: "/plan", label: "To-do", icon: ListChecks, also: [] },
   { href: "/ask", label: "Ask", icon: MessageCircle, also: [] },
   { href: "/inventory", label: "Inventory", icon: Package, also: ["/areas", "/items", "/scan", "/shopping-list"] },

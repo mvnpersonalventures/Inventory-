@@ -127,7 +127,19 @@ function Editor({ editing, rooms, assets, parts, today, onType, onClose }: { edi
   const part = id ? parts[id] : undefined;
 
   return (
-    <Sheet title={id ? "Edit" : "Add to your list"} onClose={onClose}>
+    <Sheet title={id ? value.title! : "Add to your list"} onClose={onClose}>
+      {type === "task" && id && (
+        <section className="card space-y-3">
+          <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void run(() => api(`${base}/${id}/complete`, "POST", { done_on: f.get("done_on"), cost: f.get("cost") ? Number(f.get("cost")) : null })); }}>
+            <div className="flex-1"><label className="label" htmlFor="d-on">Done on</label><input id="d-on" name="done_on" type="date" className="input" required max={today} defaultValue={today} /></div>
+            <div className="w-24"><label className="label" htmlFor="d-cost">Paid ($)</label><input id="d-cost" name="cost" type="number" inputMode="decimal" min={0} step="any" className="input" /></div>
+            <button className="btn-primary" disabled={busy}>Done</button>
+          </form>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Not now"><span className="w-full text-sm text-muted">Not now? Remind me</span>
+            {([[7, "in a week"], [30, "in a month"], [t.interval_days!, "next time it's due"]] as const).map(([days, label]) => <button key={label} type="button" className="chip" disabled={busy} onClick={() => run(() => api(`${base}/${id}`, "PATCH", { next_due_on: addDays(today, days) }))}>{label}</button>)}
+          </div>
+        </section>
+      )}
       <form onSubmit={submit} className="space-y-4" key={type}>
         {!id && (
           <div className="flex gap-2" role="group" aria-label="Kind of job">
@@ -163,7 +175,7 @@ function Editor({ editing, rooms, assets, parts, today, onType, onClose }: { edi
           : <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => run(() => api("/api/shopping-list", "POST", { name: supplyName({ supplies: t.supplies! }, assets.find((a) => a.id === t.asset_id)), task_id: id }))}>Add supplies to shopping list</button>)}
         {error && <p role="alert" className="text-danger text-sm">{error}</p>}
         <div className="flex gap-2">
-          <button className="btn-primary flex-1" disabled={busy}>Save</button>
+          <button className={cn(type === "task" && id ? "btn-secondary" : "btn-primary", "flex-1")} disabled={busy}>{id ? "Save changes" : "Save"}</button>
           {id && <button type="button" className="btn-danger" disabled={busy} onClick={() => confirm("Delete this?") && run(() => api(`${base}/${id}`, "DELETE"))}>Delete</button>}
         </div>
       </form>

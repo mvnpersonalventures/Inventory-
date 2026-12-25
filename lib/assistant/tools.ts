@@ -53,7 +53,7 @@ type ToolName = keyof typeof inputs;
 
 const descriptions: Record<ToolName, string> = {
   get_home:
-    "The house itself: rooms with sizes, and every appliance and system with age, condition, chance of failing in the next 12 months, likely replacement window and cost. Call this for questions about budget, renovation, replacement or failure.",
+    "The house itself: rooms with sizes, and every appliance and system with age, condition, chance of failing in the next 12 months, likely replacement window and cost. Also the household's own notes, such as where shutoffs are and who to call. Call this for questions about budget, renovation, replacement, failure, emergencies or where something is in the house.",
   search_inventory:
     "What is in stock (food, supplies, tools) with quantities, expiry dates and location, plus what is already on the shopping list. Call this before saying what the user has or needs to buy.",
   get_work:
@@ -155,8 +155,12 @@ export function createToolRunner({ db, household }: Ctx, today: string, onSugges
     try {
       switch (name as ToolName) {
         case "get_home": {
-          const { data } = await db.from("households").select("year_built, square_feet").eq("id", household.household_id).maybeSingle();
-          return { content: describeHome(await home(), today, data ?? { year_built: null, square_feet: null }) };
+          const [{ data }, notes] = await Promise.all([
+            db.from("households").select("year_built, square_feet").eq("id", household.household_id).maybeSingle(),
+            db.from("home_notes").select("title, body, phone").eq("household_id", household.household_id).limit(100),
+          ]);
+          const info = (notes.data ?? []).map((n) => row(n.title, n.body, n.phone));
+          return { content: [describeHome(await home(), today, data ?? { year_built: null, square_feet: null }), "HOUSE INFO title|details|phone", ...(info.length ? info : ["None written down yet."])].join("\n") };
         }
         case "search_inventory": {
           const i = parsed.data as z.infer<typeof inputs.search_inventory>;

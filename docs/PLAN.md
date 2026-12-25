@@ -1,8 +1,10 @@
 # Product plan
 
 **The product is your real house, built from pictures.** Everything else is what you can do with it.
-Two decisions set this order: building from photos and floor plans is the core value, and the app is
-for sale to other households.
+
+Decided so far: photos and floor plans are the core value, a fully working prototype comes before
+payments, and the business model is a monthly plan for advanced features and no ads.
+Situations people run into, and how each is handled: [WHAT-IFS.md](WHAT-IFS.md).
 
 ## Built
 
@@ -12,6 +14,8 @@ for sale to other households.
 | **Your real rooms** | Each room shows its photos, with appliances you can tap where they stand |
 | **Age from a label** | Photograph an appliance's label to fill in brand, model and age, which starts its failure forecast |
 | **On top of the house** | Replacement forecast, upkeep schedules, to-dos, inventory with fridge scans, shopping list, and Ask |
+| **Lists that connect** | Low stock, shopping, inventory and upkeep update each other |
+| **Real life** | Several homes, family changes, undo, rough ages, house info that opens offline, downloads |
 | **For customers** | Private photos, account deletion, spending limits per home, family sharing |
 
 ## Now: prove the core
@@ -40,19 +44,18 @@ The photo reading has never run on real pictures. Nothing below matters until it
 |---|---|
 | Privacy policy and terms, checked by a lawyer | You store photos of the inside of people's homes and send them to Anthropic |
 | Error tracking and uptime alerts | You need to know before customers tell you |
-| Payments and plan limits | AI use is already metered per home. Photo setup is the costly moment, so price for it. |
-| Data export | Expected by customers and required in some places |
+| Payments and plan limits | After the prototype is proven. AI use is already metered per home. |
 | App Store and Google Play versions | Where people look for this. Also unlocks barcode scanning, widgets and 3D scanning. |
 | A final name, checked for trademarks | "Whole Home" is a placeholder |
 
 ## After that: what people do with it
 
-1. **Connect the lists.** Bought items go into inventory. A due filter checks whether you have one. Low staples add themselves to the list.
-2. **Easier pantry.** Receipts, barcodes, fridge video.
-3. **Remodel workspace.** Try layouts on your real rooms, with budgets, quotes and material quantities. Lower priority now, but a strong reason to upgrade.
-4. **Real weekends.** Calendar and weather in "what should I do Saturday".
+1. **Easier pantry.** Receipts, barcodes, fridge video.
+2. **Remodel workspace.** Try layouts on your real rooms, with budgets, quotes and material quantities. Lower priority now, but a strong reason to upgrade.
+3. **Real weekends.** Calendar and weather in "what should I do Saturday".
 
 ## Decisions for you
 
 1. **Who is the first customer?** New homeowners have a floor plan and photos from the listing already, which makes setup nearly free of effort. That is my recommendation.
-2. **How will you charge?** A subscription fits upkeep and Ask. A one-time setup fee would cover the photo cost.
+2. **What is free?** A starting proposal: free covers one home, building it once from photos, to-dos and lists. The monthly plan adds unlimited photo reading, Ask, forecasts, more homes and no ads. Costs from real use should settle it.
+3. **Ads in the free version?** They would sit beside pictures of the inside of people's homes, and ad networks track people. If you want them, use only untargeted ads and never on photo or house screens.

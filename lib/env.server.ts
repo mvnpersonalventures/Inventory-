@@ -23,6 +23,8 @@ const ServerEnv = z.object({
   VAPID_PRIVATE_KEY: optional,
   VAPID_SUBJECT: optional,
   CRON_SECRET: optional,
+  /** Shows Settings > Setup check to signed-in people. For the host, while setting up. */
+  SHOW_SETUP_CHECK: z.string().optional().transform((v) => v === "1"),
 });
 
 export function serverEnv() {

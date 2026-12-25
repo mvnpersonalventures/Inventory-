@@ -10,7 +10,7 @@ export function SignOut() {
   async function leave() {
     setError(false);
     try {
-      sessionStorage.clear();
+      sessionStorage.clear(); localStorage.clear();
       const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
       if (sub) { await api("/api/push", "DELETE", { endpoint: sub.endpoint }); await sub.unsubscribe(); }
     } catch { /* signing out matters more */ }

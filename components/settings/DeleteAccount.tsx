@@ -16,7 +16,7 @@ export function DeleteAccount() {
       // The session is dead already. This clears its cookie and saved pages.
       await fetch("/api/auth/sign-out", { method: "POST", redirect: "manual" }).catch(() => null);
       navigator.serviceWorker?.controller?.postMessage("signed-out");
-      try { sessionStorage.clear(); await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch { /* not available */ }
+      try { sessionStorage.clear(); localStorage.clear(); await Promise.all((await caches.keys()).map((k) => caches.delete(k))); } catch { /* not available */ }
       window.location.assign("/sign-in");
     } catch (e) { setError(messageOf(e)); setBusy(false); }
   }

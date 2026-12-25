@@ -83,6 +83,19 @@ flowchart LR
 - **Limits.** Photos cannot give survey-grade sizes, and without a plan the arrangement of rooms is a guess to drag into place. It is a scaled model with real photos and colors, not a photorealistic scan. A true 3D scan needs the depth sensor on a Pro iPhone, which only a native app can use.
 - **Cost.** Roughly $0.20 to $0.50 for 24 photos and a plan, worked out from image sizes and list prices, not measured.
 
+## Lists that update each other
+
+Links live in the database (`0004_connected_lists.sql`), so every screen and every person sees the same result.
+
+- **Running low** adds an item to the shopping list, once, at the moment it becomes low.
+- **Bought** restocks an item already in inventory. Anything new asks where it goes.
+- **Upkeep** due within 30 days offers its supplies. A bought part is remembered as that job's spare and is used when the job is done.
+- **Undo** covers finished jobs, ticked items and deleted items.
+
+## Homes and people
+
+A person can belong to up to five homes. A cookie picks the open one, and the server checks it against their memberships on every request. Owners invite, remove and promote people through one database function, which guarantees every home keeps an owner. Invites work only for the email address they were sent to.
+
 ## The forecast
 
 **Failure forecast.** Service life follows a Weibull distribution (shape 4) whose mean is the typical

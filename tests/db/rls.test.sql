@@ -108,6 +108,50 @@ begin
   assert replace_asset(fridge, '2026-03-01', null, null, '2026-03-02') is null, 'replaced twice';
 end$$;
 
+-- Families change, rooms get deleted, and each home's info stays private.
+reset role;
+do $$
+declare a uuid := '00000000-0000-4000-8000-00000000000a'; b uuid := '00000000-0000-4000-8000-00000000000b';
+  ha uuid := (select id from households where name = 'A'); hb uuid := (select id from households where name = 'B');
+  old_room uuid := gen_random_uuid(); other uuid; theirs uuid := (select id from areas where household_id = (select id from households where name = 'B') limit 1); thing uuid;
+begin
+  set local role authenticated;
+  perform pg_temp.act_as(b::text);
+  assert manage_member(ha, a, 'remove') = 'forbidden' and manage_member(ha, b, 'owner') = 'forbidden', 'B managed A''s family';
+  insert into home_notes (household_id, title) values (hb, 'Gas');
+  assert pg_temp.refuses(format('insert into home_notes (household_id, title) values (%L, ''x'')', ha)), 'B wrote to A''s house info';
+
+  perform pg_temp.act_as(a::text);
+  assert not exists (select 1 from home_notes), 'A reads B''s house info';
+  assert manage_member(ha, a, 'remove') = 'alone', 'last person walked out';
+  delete from household_members where user_id = a; delete from households where id = ha;
+  assert exists (select 1 from household_members where user_id = a) and exists (select 1 from households where id = ha), 'the app was bypassed';
+
+  select id into other from areas where household_id = ha and name = 'Kitchen';
+  insert into areas (id, household_id, name) values (old_room, ha, 'Old den');
+  insert into items (household_id, area_id, name) values (ha, old_room, 'Lamp') returning id into thing;
+  assert pg_temp.refuses(format('select delete_area(%L, %L)', old_room, theirs)), 'things moved into B''s home';
+  assert delete_area(old_room, other), 'room not deleted';
+  assert (select area_id from items where id = thing) = other, 'lamp lost with the room';
+  assert not delete_area(theirs, null), 'A deleted B''s room';
+
+  -- B moves in, is made an owner, and A leaves.
+  reset role;
+  insert into household_members values (ha, b, 'member');
+  set local role authenticated;
+  perform pg_temp.act_as(b::text);
+  assert manage_member(ha, a, 'remove') = 'forbidden', 'a member removed the owner';
+  perform pg_temp.act_as(a::text);
+  assert manage_member(ha, a, 'remove') = 'ok', 'could not leave';
+  assert not exists (select 1 from items where household_id = ha), 'still sees the home after leaving';
+  perform pg_temp.act_as(b::text);
+  assert (select role from household_members where household_id = ha and user_id = b) = 'owner', 'home left without an owner';
+  -- Put things back for the checks below.
+  reset role;
+  insert into household_members values (ha, a, 'owner');
+  delete from household_members where household_id = ha and user_id = b;
+end$$;
+
 -- Photos of the inside of someone's home, saving a house, and leaving.
 reset role;
 do $$
