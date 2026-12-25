@@ -7,7 +7,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const { itemId } = await params;
   return withBody(req, ItemMutation, async (body, { db }) => {
     if (Object.keys(body).length === 0) return fail("Nothing to change.");
-    const { data, error } = await db.from("items").update(body).eq("id", itemId).is("deleted_at", null).select("id").maybeSingle();
+    const { data, error } = await db.from("items").update(body).eq("id", itemId).is("deleted_at", null).select("id, is_low").maybeSingle();
     if (error) return dbFail(error);
     return data ? Response.json(data) : fail("That item no longer exists.", 404);
   });

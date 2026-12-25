@@ -10,7 +10,7 @@ export function WorkRow({ work, today, onOpen }: { work: WorkItem; today: string
       <span className="block font-medium">{work.title}</span>
       <span className="block text-sm text-muted">
         {work.due && <span className={late ? "text-danger font-medium" : undefined}>{dueLabel(work.due, today)}</span>}
-        {[work.due ? "" : null, work.place, minutesLabel(work.minutes), work.cost ? moneyLabel(work.cost) : null].filter((x) => x !== null).join(" · ")}
+        {[work.due ? "" : null, work.place, minutesLabel(work.minutes), work.cost ? moneyLabel(work.cost) : null, work.part === "have" ? "part in stock" : work.part === "listed" ? "part on your list" : null].filter((x) => x !== null).join(" · ")}
       </span>
     </>
   );

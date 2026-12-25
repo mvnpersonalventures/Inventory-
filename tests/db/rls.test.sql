@@ -50,6 +50,64 @@ begin
   assert pg_temp.refuses(format('insert into push_subscriptions values (''e'', %L, %L, ''k'', ''a'')', b, ha)), 'B subscribed to A''s reminders';
 end$$;
 
+-- Lists that keep each other up to date.
+reset role;
+do $$
+declare a uuid := '00000000-0000-4000-8000-00000000000a'; b uuid := '00000000-0000-4000-8000-00000000000b';
+  ha uuid := (select id from households where name = 'A'); room uuid := (select id from areas where household_id = ha and name = 'Kitchen');
+  milk uuid; line uuid; job uuid; fridge uuid; fresh uuid; due date;
+begin
+  set local role authenticated;
+  perform pg_temp.act_as(a::text);
+
+  insert into items (household_id, area_id, name, quantity, low_stock_threshold, expiration_date) values (ha, room, 'Oat milk', 3, 1, '2026-01-05') returning id into milk;
+  assert not exists (select 1 from shopping_list_items where linked_item_id = milk), 'listed while in stock';
+  update items set quantity = 0 where id = milk;
+  select id into line from shopping_list_items where linked_item_id = milk and auto and completed_at is null and quantity = 2;
+  assert line is not null, 'low item not listed';
+  update items set quantity = 5 where id = milk;
+  assert not exists (select 1 from shopping_list_items where linked_item_id = milk), 'restocked by hand but still listed';
+  update items set quantity = 0 where id = milk;
+  select id into line from shopping_list_items where linked_item_id = milk;
+  assert (select area_id from set_bought(line, true, '2026-02-01')) = room, 'did not say where it went';
+  perform set_bought(line, true, '2026-02-01');
+  assert (select quantity = 2 and expiration_date is null and purchased_at = '2026-02-01' from items where id = milk), 'bought milk not stocked exactly once';
+  perform set_bought(line, false, '2026-02-01');
+  assert (select quantity from items where id = milk) = 0 and (select count(*) from shopping_list_items where linked_item_id = milk and completed_at is null) = 1, 'untick did not reverse';
+  delete from shopping_list_items where id = line;
+  update items set quantity = 0.5 where id = milk;
+  assert not exists (select 1 from shopping_list_items where linked_item_id = milk), 'nags after being removed from the list';
+  insert into shopping_list_items (household_id, name) values (ha, 'oat MILK') returning id into line;
+  assert (select linked_item_id from shopping_list_items where id = line) = milk, 'typed name not matched to stock';
+
+  -- A due filter: list, buy, put away, use, undo.
+  insert into assets (household_id, area_id, kind, name, installed_on) values (ha, room, 'refrigerator', 'Fridge', '2015-01-01') returning id into fridge;
+  insert into maintenance_tasks (household_id, asset_id, title, interval_days, next_due_on, supplies) values (ha, fridge, 'Filter', 182, '2026-02-01', 'Filter') returning id into job;
+  insert into shopping_list_items (household_id, name, quantity, task_id) values (ha, 'Fridge filter', 2, job) returning id into line;
+  assert (select area_id from set_bought(line, true, '2026-02-01')) is null, 'guessed a place';
+  perform put_away(line, room, '2026-02-01'); perform put_away(line, room, '2026-02-01');
+  assert (select i.quantity from maintenance_tasks t join items i on i.id = t.part_item_id where t.id = job) = 2, 'spare not stocked once';
+  due := complete_maintenance(job, '2026-02-02');
+  assert due = '2026-08-03' and (select quantity from items where name = 'Fridge filter') = 1, 'spare not used';
+
+  perform pg_temp.act_as(b::text);
+  assert not undo_maintenance(job), 'B undid A''s work';
+  assert replace_asset(fridge, '2026-02-01', null, null, '2026-02-01') is null, 'B replaced A''s fridge';
+  perform set_bought(line, false, '2026-02-01');
+  perform pg_temp.act_as(a::text);
+  assert (select completed_at is not null from shopping_list_items where id = line), 'B changed A''s list';
+
+  assert undo_maintenance(job) and not undo_maintenance(job), 'undo should work once';
+  assert (select next_due_on = '2026-02-01' and last_done_on is null from maintenance_tasks where id = job) and (select quantity from items where name = 'Fridge filter') = 2, 'undo incomplete';
+
+  perform complete_maintenance(job, '2026-02-02');
+  fresh := replace_asset(fridge, '2026-03-01', 'Bosch', 'B36', '2026-03-02');
+  assert (select retired_at is not null from assets where id = fridge) and (select brand = 'Bosch' and area_id = room from assets where id = fresh), 'fridge not replaced';
+  assert (select next_due_on = '2026-08-30' and part_item_id is null and last_done_on is null from maintenance_tasks where asset_id = fresh), 'new fridge has wrong upkeep';
+  assert (select count(*) from maintenance_log where task_id = job) = 1, 'old history lost';
+  assert replace_asset(fridge, '2026-03-01', null, null, '2026-03-02') is null, 'replaced twice';
+end$$;
+
 -- Photos of the inside of someone's home, saving a house, and leaving.
 reset role;
 do $$

@@ -112,8 +112,8 @@ export type Database = {
         Relationships: [];
       };
       shopping_list_items: {
-        Row: { id: string; household_id: string; name: string; quantity: number; unit: string; linked_item_id: string | null; added_by: string | null; completed_at: string | null; created_at: string };
-        Insert: { id?: string; household_id: string; name: string; quantity?: number; unit?: string; linked_item_id?: string | null; added_by?: string | null; completed_at?: string | null; created_at?: string };
+        Row: { id: string; household_id: string; name: string; quantity: number; unit: string; linked_item_id: string | null; added_by: string | null; completed_at: string | null; created_at: string; task_id: string | null; auto: boolean; stocked_at: string | null };
+        Insert: { id?: string; household_id: string; name: string; quantity?: number; unit?: string; linked_item_id?: string | null; added_by?: string | null; completed_at?: string | null; created_at?: string; task_id?: string | null };
         Update: { id?: string; name?: string; quantity?: number; unit?: string; linked_item_id?: string | null; completed_at?: string | null };
         Relationships: [];
       };
@@ -142,7 +142,7 @@ export type Database = {
         Relationships: [];
       };
       maintenance_tasks: {
-        Row: { id: string; created_at: string; updated_at: string; household_id: string; title: string; interval_days: number; next_due_on: string; asset_id: string | null; area_id: string | null; last_done_on: string | null; est_minutes: number | null; est_cost: number | null; supplies: string | null };
+        Row: { id: string; created_at: string; updated_at: string; household_id: string; title: string; interval_days: number; next_due_on: string; asset_id: string | null; area_id: string | null; last_done_on: string | null; est_minutes: number | null; est_cost: number | null; supplies: string | null; part_item_id: string | null };
         Insert: { household_id: string; title: string; interval_days: number; next_due_on: string; asset_id?: string | null; area_id?: string | null; last_done_on?: string | null; est_minutes?: number | null; est_cost?: number | null; supplies?: string | null; id?: string; created_at?: string; updated_at?: string };
         Update: { id?: string; created_at?: string; updated_at?: string; household_id?: string; title?: string; interval_days?: number; next_due_on?: string; asset_id?: string | null; area_id?: string | null; last_done_on?: string | null; est_minutes?: number | null; est_cost?: number | null; supplies?: string | null };
         Relationships: [];
@@ -169,6 +169,10 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       is_household_member: { Args: { h: string }; Returns: boolean };
+      set_bought: { Args: { p_row: string; p_bought: boolean; p_today: string }; Returns: { area_id: string | null }[] };
+      put_away: { Args: { p_row: string; p_area: string | null; p_today: string }; Returns: undefined };
+      undo_maintenance: { Args: { p_task: string }; Returns: boolean };
+      replace_asset: { Args: { p_asset: string; p_installed: string; p_brand: string | null; p_model: string | null; p_today: string }; Returns: string | null };
       complete_maintenance: { Args: { p_task: string; p_done_on: string; p_cost?: number | null }; Returns: string | null };
       save_house: { Args: { p_household: string; p: { [key: string]: object[] } }; Returns: undefined };
       homes_only_mine: { Args: { p_user: string }; Returns: string[] };

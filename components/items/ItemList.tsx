@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
+import { toast } from "@/components/ui/Toast";
 import { api, messageOf } from "@/lib/client";
 import { daysBetween, formatDate } from "@/lib/dates";
 
@@ -24,7 +25,12 @@ function Row({ item, today }: { item: Item; today: string }) {
     const next = Math.max(0, Math.round((quantity + by) * 100) / 100);
     setQuantity(next);
     setSaving(true);
-    try { await api(`/api/items/${item.id}`, "PATCH", { quantity: next }); router.refresh(); }
+    try {
+      const { is_low } = await api<{ is_low: boolean }>(`/api/items/${item.id}`, "PATCH", { quantity: next });
+      if (is_low && !item.is_low) toast(`${item.name} is running low. It's on your shopping list.`);
+      else if (next === 0 && !is_low) toast(`You're out of ${item.name}.`, { label: "Add to list", run: () => void api("/api/shopping-list", "POST", { name: item.name, unit: item.unit }).then(() => toast("On your shopping list."), (e) => toast(messageOf(e))) });
+      router.refresh();
+    }
     catch (e) { setQuantity(quantity); alert(messageOf(e)); }
     setSaving(false);
   }

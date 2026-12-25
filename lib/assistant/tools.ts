@@ -104,12 +104,12 @@ export function describeHome(home: Home, today: string, spec: { year_built: numb
 
 export function describeWork(home: Home, today: string, minutes: number | null): string {
   const fmt = (w: Home["work"][number]) =>
-    row(w.title, w.source, w.place, w.due ? `${w.due}${w.due < today ? ` (${daysBetween(w.due, today)}d overdue)` : ""}` : null, w.minutes, money(w.cost), w.priority);
+    row(w.title, w.source, w.place, w.due ? `${w.due}${w.due < today ? ` (${daysBetween(w.due, today)}d overdue)` : ""}` : null, w.minutes, money(w.cost), w.priority, w.part === "have" ? "in stock" : w.part === "listed" ? "on shopping list" : null);
   const soon = home.work.filter((w) => w.source === "project" || !w.due || w.due <= addDays(today, 90));
   const ideas = home.projects.filter((p) => p.status === "idea");
   const fits = minutes ? fitTime(home.work, minutes, today) : [];
   return [
-    "WORK title|type|room|due|minutes|cost|priority (1 is highest), most urgent first",
+    "WORK title|type|room|due|minutes|cost|priority (1 is highest)|spare part, most urgent first",
     ...(soon.length ? sortWork(soon, today).slice(0, MAX_ROWS).map(fmt) : ["Nothing in the next 90 days."]),
     ...(ideas.length ? ["IDEAS title|kind|minutes|cost|notes", ...ideas.map((p) => row(p.title, p.kind, p.est_minutes, money(p.est_cost), p.notes?.slice(0, 200)))] : []),
     ...(minutes ? [`FITS IN ${minutes} MIN: ${fits.length ? fits.map((w) => `${cell(w.title)} (${w.minutes} min)`).join("; ") : "nothing with a time estimate"}`] : []),

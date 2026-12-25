@@ -10,7 +10,7 @@ import { moneyLabel } from "@/lib/utils";
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { db, household, today } = await pageContext();
-  const { assets, areas, tasks } = await loadHome(db, household.household_id, today);
+  const { assets, areas, tasks, parts } = await loadHome(db, household.household_id, today);
   const asset = assets.find((a) => a.id === id);
   if (!asset) notFound();
   const mine = tasks.filter((t) => t.asset_id === id);
@@ -42,7 +42,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         <section className="space-y-2">
           <h2>Upkeep</h2>
           <ul className="rows">
-            {mine.map((t) => <WorkRow key={t.id} today={today} work={{ id: t.id, source: "maintenance", title: t.title, place: t.supplies, due: t.next_due_on, minutes: t.est_minutes, cost: t.est_cost, priority: 2 }} />)}
+            {mine.map((t) => <WorkRow key={t.id} today={today} work={{ id: t.id, source: "maintenance", title: t.title, place: t.supplies, due: t.next_due_on, minutes: t.est_minutes, cost: t.est_cost, priority: 2, part: parts[t.id] }} />)}
           </ul>
         </section>
       )}
@@ -53,7 +53,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
       <section className="space-y-3"><h2>Details</h2><AssetForm asset={asset} areas={areas.filter((a) => a.kind !== "storage")} key={asset.updated_at} /></section>
-      <AssetActions id={asset.id} name={asset.name} />
+      <AssetActions id={asset.id} name={asset.name} today={today} />
     </div>
   );
 }

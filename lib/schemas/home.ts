@@ -67,6 +67,8 @@ export const AssetCreate = z.object({
 });
 export const AssetUpdate = patchOf(AssetCreate.omit({ kind: true }).extend({ retired: z.boolean() }));
 
+export const AssetReplace = AssetCreate.pick({ brand: true, model: true }).extend({ installed_on: date });
+
 export const TaskCreate = z.object({
   title: text(120),
   asset_id: id.nullable().default(null),

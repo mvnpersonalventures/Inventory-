@@ -53,6 +53,7 @@ export const ShoppingListItemMutation = z.object({
   name: z.string().min(1).max(120),
   quantity: z.number().min(0).max(999).default(1),
   unit: z.string().max(20).default("count"),
-  linked_item_id: z.string().uuid().nullable().optional(),
+  /** The upkeep this is for, so the bought part is known to be its spare. */
+  task_id: z.string().uuid().nullable().optional(),
 });
 export type ShoppingListItemMutation = z.infer<typeof ShoppingListItemMutation>;

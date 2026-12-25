@@ -9,6 +9,10 @@ export type WorkItem = {
   minutes: number | null;
   cost: number | null;
   priority: number;
+  /** A spare for this job: in stock, or on the shopping list. */
+  part?: "have" | "listed";
+  /** Projects only, so finishing one can be undone. */
+  status?: string;
 };
 
 /** Lower sorts first: overdue work, then high priority, then nearest date. */

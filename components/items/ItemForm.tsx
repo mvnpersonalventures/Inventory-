@@ -126,7 +126,7 @@ export function ItemForm({
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="low">Tell me when I have this many or fewer</label>
+        <label className="label" htmlFor="low">Put it on my shopping list at this many or fewer</label>
         <input id="low" className="input" type="number" min={0} step={0.01}
                value={form.low_stock_threshold ?? ""} onChange={(e) => set("low_stock_threshold", e.target.value === "" ? null : Number(e.target.value))} />
       </div>

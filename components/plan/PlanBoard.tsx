@@ -7,16 +7,17 @@ import { WorkRow } from "@/components/plan/WorkRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { api, messageOf } from "@/lib/client";
 import { addDays } from "@/lib/dates";
-import type { Project, Task } from "@/lib/home/load";
+import type { Asset, Home, Project, Task } from "@/lib/home/load";
 import { fitTime, sortWork, type WorkItem } from "@/lib/home/planner";
+import { supplyName } from "@/lib/home/supplies";
 import { cn, minutesLabel, moneyLabel } from "@/lib/utils";
 
 type Option = { id: string; name: string };
 type Editing = { type: "project"; value: Partial<Project> } | { type: "task"; value: Partial<Task> };
 const TIMES = [[30, "30 min"], [60, "1 hr"], [120, "2 hrs"], [240, "Half a day"], [480, "A full day"]] as const;
 
-export function PlanBoard({ work, tasks, projects, rooms, assets, today }: {
-  work: WorkItem[]; tasks: Task[]; projects: Project[]; rooms: Option[]; assets: Option[]; today: string;
+export function PlanBoard({ work, tasks, projects, rooms, assets, parts, today }: {
+  work: WorkItem[]; tasks: Task[]; projects: Project[]; rooms: Option[]; assets: Asset[]; parts: Home["parts"]; today: string;
 }) {
   const [time, setTime] = useState<number | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -89,14 +90,14 @@ export function PlanBoard({ work, tasks, projects, rooms, assets, today }: {
         </details>
       )}
 
-      {editing && <Editor editing={editing} rooms={rooms} assets={assets} today={today} onType={(type) => setEditing({ type, value: {} } as Editing)} onClose={() => setEditing(null)} />}
+      {editing && <Editor editing={editing} rooms={rooms} assets={assets} parts={parts} today={today} onType={(type) => setEditing({ type, value: {} } as Editing)} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
 const PRIORITIES = [[1, "High"], [2, "Normal"], [3, "Low"]] as const;
 
-function Editor({ editing, rooms, assets, today, onType, onClose }: { editing: Editing; rooms: Option[]; assets: Option[]; today: string; onType: (t: Editing["type"]) => void; onClose: () => void }) {
+function Editor({ editing, rooms, assets, parts, today, onType, onClose }: { editing: Editing; rooms: Option[]; assets: Asset[]; parts: Home["parts"]; today: string; onType: (t: Editing["type"]) => void; onClose: () => void }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,6 +124,7 @@ function Editor({ editing, rooms, assets, today, onType, onClose }: { editing: E
   }
   const p = value as Partial<Project>;
   const t = value as Partial<Task>;
+  const part = id ? parts[id] : undefined;
 
   return (
     <Sheet title={id ? "Edit" : "Add to your list"} onClose={onClose}>
@@ -156,6 +158,9 @@ function Editor({ editing, rooms, assets, today, onType, onClose }: { editing: E
         {type === "project"
           ? <Field label="Notes" name="notes"><textarea id="f-notes" name="notes" className="input" rows={3} maxLength={2000} defaultValue={p.notes ?? ""} /></Field>
           : <Field label="Supplies" name="supplies"><input id="f-supplies" name="supplies" className="input" maxLength={200} defaultValue={t.supplies ?? ""} placeholder="16x25x1 filter" /></Field>}
+        {type === "task" && id && t.supplies && (part
+          ? <p className="text-sm text-muted">{part === "have" ? "You have this in stock." : "This is on your shopping list."}</p>
+          : <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => run(() => api("/api/shopping-list", "POST", { name: supplyName({ supplies: t.supplies! }, assets.find((a) => a.id === t.asset_id)), task_id: id }))}>Add supplies to shopping list</button>)}
         {error && <p role="alert" className="text-danger text-sm">{error}</p>}
         <div className="flex gap-2">
           <button className="btn-primary flex-1" disabled={busy}>Save</button>

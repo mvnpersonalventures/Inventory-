@@ -1,8 +1,9 @@
 # Whole Home
 
 Photograph your rooms, add a floor plan, or both, and get a 3D model that looks like your
-house, with the appliances already in it. On top of that: when each one will likely fail, upkeep and projects, and an inventory of the fridge, pantry
-and everything else. Ask questions in plain words and get answers from your own records.
+house, with the appliances already in it. On top of that: when each one will
+likely fail, upkeep and projects, and an inventory of the fridge, pantry and everything else.
+The lists update each other. Ask questions in plain words and get answers from your own records.
 
 - **What it does and what comes next:** [docs/PLAN.md](docs/PLAN.md)
 - **How it is built, secured and run:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

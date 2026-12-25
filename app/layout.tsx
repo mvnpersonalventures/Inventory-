@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AppRuntime } from "@/components/pwa/AppRuntime";
+import { Toaster } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   title: { default: "Whole Home", template: "%s · Whole Home" },
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <AppRuntime />
         <main className="mx-auto w-full max-w-2xl px-4 pt-5 pb-28">{children}</main>
+        <Toaster />
         <BottomNav />
       </body>
     </html>
