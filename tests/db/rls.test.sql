@@ -135,6 +135,13 @@ begin
   perform save_house(ha, jsonb_build_object('areas', jsonb_build_array(jsonb_build_object('id', other, 'name', 'Kitchen', 'icon', 'box', 'kind', 'room', 'sort_order', 0,
     'floor', 0, 'x', 0, 'y', 0, 'w', 12.5, 'd', 9, 'size_estimated', true, 'layout', null)), 'photos', '[]'::jsonb, 'assets', '[]'::jsonb, 'pins', '[]'::jsonb, 'tasks', '[]'::jsonb));
   assert (select layout is not null from areas where id = other), 'layout wiped by a reading without one';
+  -- Equipment from a listing keeps its age, and never overwrites one somebody entered.
+  insert into assets (household_id, kind, name, installed_on) values (ha, 'boiler', 'Old boiler', '2001-01-01') returning id into thing;
+  perform save_house(ha, jsonb_build_object('areas', '[]'::jsonb, 'photos', '[]'::jsonb, 'pins', '[]'::jsonb, 'tasks', '[]'::jsonb,
+    'assets', jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'area_id', null, 'kind', 'roof', 'name', 'Listed roof', 'installed_on', '2018-07-01', 'notes', 'From the listing sheet.')),
+    'dates', jsonb_build_array(jsonb_build_object('asset_id', thing, 'installed_on', '2015-07-01'))));
+  assert (select installed_on = '2018-07-01' and notes is not null from assets where name = 'Listed roof'), 'listed roof lost its age';
+  assert (select installed_on = '2001-01-01' from assets where id = thing), 'an age somebody entered was replaced';
   assert pg_temp.refuses(format('update areas set layout = ''[]'' where id = %L', other)), 'layout of the wrong shape accepted';
   insert into areas (id, household_id, name) values (old_room, ha, 'Old den');
   insert into items (household_id, area_id, name) values (ha, old_room, 'Lamp') returning id into thing;

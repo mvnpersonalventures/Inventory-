@@ -12,6 +12,7 @@ Situations people run into, and how each is handled: [WHAT-IFS.md](WHAT-IFS.md).
 |---|---|
 | **House from a walkthrough video, photos, a floor plan, or any mix** | Rooms to scale with angled walls, doors, windows, stairs, closets, furniture and appliances, in their real colors. You review before anything is saved. |
 | **A 3D model you can walk around** | Turn it, zoom, open one room to see every wall's length, tap anything for its size, and move, turn or remove what is wrong |
+| **Listing sheets** | A PDF or screenshots of the home's listing give room sizes, equipment and ages. Sizes set the scale, rooms that disagree are pointed out, and dated equipment starts its forecast. |
 | **Your real rooms** | Each room shows its photos, with appliances you can tap where they stand |
 | **Age from a label** | Photograph an appliance's label to fill in brand, model and age, which starts its failure forecast |
 | **On top of the house** | Replacement forecast, upkeep schedules, to-dos, inventory with fridge scans, shopping list, and Ask |
@@ -21,7 +22,7 @@ Situations people run into, and how each is handled: [WHAT-IFS.md](WHAT-IFS.md).
 
 ## Now: prove the core
 
-One real floor has been modelled from a 65 second phone video, with the positions measured by tracking the camera rather than by the app. The app's own reading has still never run on real pictures. Nothing below matters until it does.
+One real floor has been modelled from a 65 second phone video, with the positions measured by tracking the camera rather than by the app. The app's own reading has still never run on real pictures or a real listing. Nothing below matters until it does.
 
 1. Connect real accounts and build **your own house**.
 2. Collect 10 different homes: old, new, apartment, open-plan, dark, cluttered. Plans should include a listing plan, a builder's drawing and a hand sketch.

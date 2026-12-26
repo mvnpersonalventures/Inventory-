@@ -11,5 +11,5 @@ export default async function HousePage({ searchParams }: { searchParams: Promis
   const { db, household, today } = await pageContext();
   const { areas } = await loadHome(db, household.household_id, today);
   if (areas.some((a) => a.floor !== null)) return <HouseEditor initial={areas} />;
-  return by === "questions" ? <HouseWizard /> : <HouseBuilder homeId={household.household_id} known={[]} />;
+  return by === "questions" ? <HouseWizard /> : <HouseBuilder homeId={household.household_id} today={today} known={[]} />;
 }

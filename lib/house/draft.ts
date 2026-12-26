@@ -5,6 +5,7 @@
  */
 import { bounds, type Placed } from "@/lib/home/layout";
 import { TYPE_ICON, type HouseFindings } from "@/lib/house/reading";
+import { listedAs, type ListingFindings } from "@/lib/house/listing";
 import { area, clash, heightOf, OUTSIDE, spans, walls, type Opening, type Pt, type RoomLayout, type Shaped, type Thing, type Wall } from "@/lib/house/space";
 
 export type DraftRoom = {
@@ -17,6 +18,8 @@ export type DraftRoom = {
   floor: number;
   w: number;
   d: number;
+  /** What the listing sheet calls it, if it is on one. */
+  listing?: string | null;
   /** Position from a plan or the saved model. Null: we choose one. */
   at: { x: number; y: number } | null;
   estimated: boolean;
@@ -40,7 +43,7 @@ export function uniqueName(name: string, taken: string[]): string {
 
 // ------------------------------------------------------------ tidying a reading
 
-export type Scale = "known" | "printed" | "sqft" | "guess";
+export type Scale = "known" | "printed" | "listing" | "sqft" | "guess";
 export type KnownWidth = { room: number; feet: number };
 type Found = HouseFindings["rooms"][number];
 const half = (v: number) => Math.round(v * 2) / 2;
@@ -165,15 +168,19 @@ function inside(f: Found, o: Pt[], at: Placed, sx: (v: number) => number, sy: (v
 /**
  * Puts a reading together with the rooms we already know. Every room it drew
  * keeps its place; sizes use the best evidence there is: a width the person
- * measured, sizes printed on a plan, the home's total area, or the estimate.
+ * measured, sizes printed on a plan, a listing sheet, the home's total area, or
+ * the estimate.
  */
-export function assemble(known: DraftRoom[], found: HouseFindings, opts: { sqft?: number | null; measured?: KnownWidth | null } = {}): { rooms: DraftRoom[]; scale: Scale } {
+export function assemble(known: DraftRoom[], found: HouseFindings, opts: { sqft?: number | null; measured?: KnownWidth | null; listing?: ListingFindings | null } = {}): { rooms: DraftRoom[]; scale: Scale } {
   const usable = found.rooms.map((f, i) => ({ f, i, o: clean(f.outline.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)).map((p): Pt => [p.x, p.y])) }));
   const drawn = usable.filter(({ o }) => o.length >= 3 && area(o) > 4);
   const measured = opts.measured && drawn.find(({ i }) => i === opts.measured!.room);
   const indoor = drawn.filter(({ f }) => !["garage", "attic", "outdoor"].includes(f.type) && f.level >= 0).reduce((s, { o }) => s + area(o), 0);
+  // A listing rounds each room, so the typical difference sets the scale and no single room can.
+  const listed = known.length ? [] : drawn.flatMap(({ f, o }) => { const l = listedAs(opts.listing, f), b = box(o); return l?.w && l.d ? [Math.sqrt((l.w * l.d) / (b.w * b.d))] : []; }).sort((a, b) => a - b);
+  const typical = listed.length ? (listed[Math.floor((listed.length - 1) / 2)]! + listed[Math.ceil((listed.length - 1) / 2)]!) / 2 : 0;
   const [scale, k]: [Scale, number] = measured ? ["known", opts.measured!.feet / box(measured.o).w]
-    : found.sized ? ["printed", 1] : opts.sqft && indoor && !known.length ? ["sqft", Math.sqrt(opts.sqft / indoor)] : ["guess", 1];
+    : found.sized ? ["printed", 1] : typical ? ["listing", clamp(typical, 0.5, 2)] : opts.sqft && indoor && !known.length ? ["sqft", Math.sqrt(opts.sqft / indoor)] : ["guess", 1];
   const size = (f: Found): Found => k === 1 ? f : {
     ...f, openings: f.openings.map((v) => ({ ...v, x1: v.x1 * k, y1: v.y1 * k, x2: v.x2 * k, y2: v.y2 * k })),
     things: f.things.map((t) => ({ ...t, x1: t.x1 * k, y1: t.y1 * k, x2: t.x2 * k, y2: t.y2 * k })),
@@ -213,13 +220,14 @@ export function assemble(known: DraftRoom[], found: HouseFindings, opts: { sqft?
       const spot = at && { x: at.x + dx, y: at.y + dy };
       room = {
         key: `found-${i}`, area_id: null, name: uniqueName(f.name, rooms.map((r) => r.name)), icon: TYPE_ICON[f.type], kind: f.type === "outdoor" ? "outdoor" : "room",
-        floor: clamp(f.level, -2, 6), w: at ? clamp(at.w, 2, 200) : 12, d: at ? clamp(at.d, 2, 200) : 10, at: spot ?? null, estimated: scale === "guess" || scale === "sqft",
+        floor: clamp(f.level, -2, 6), w: at ? clamp(at.w, 2, 200) : 12, d: at ? clamp(at.d, 2, 200) : 10, at: spot ?? null, estimated: scale !== "known" && scale !== "printed",
         floor_color: null, wall_color: null, floor_material: null, photo_ids: [], layout: null,
       };
       rooms.push(room);
     }
     // A room already on the plan keeps its size; what is in it stretches to fit.
     if (fit && (!room.layout || fit.things.length >= room.layout.things.length)) room.layout = fit;
+    room.listing = listedAs(opts.listing, f)?.name ?? null;
     room.photo_ids.push(...f.photo_ids);
     room.floor_color = f.floor_color ?? room.floor_color;
     room.wall_color = f.wall_color ?? room.wall_color;

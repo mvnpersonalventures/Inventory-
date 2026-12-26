@@ -92,6 +92,24 @@ const kinds = {
       { title: "Professional tune-up", days: 365, minutes: 30, cost: 150 },
     ],
   },
+  mini_split: {
+    label: "Mini-split", life: 15, cost: 4500, impact: "medium",
+    maintenance: [
+      { title: "Wash the air filters", days: 60, minutes: 15, cost: 0 },
+      { title: "Professional cleaning", days: 730, minutes: 30, cost: 200 },
+    ],
+  },
+  chimney: {
+    label: "Fireplace and chimney", life: 75, cost: 8000, impact: "medium",
+    maintenance: [{ title: "Have the chimney swept and inspected (fire risk)", days: 365, minutes: 30, cost: 250 }],
+  },
+  exterior_paint: {
+    label: "Exterior paint", life: 9, cost: 9000, impact: "medium",
+    maintenance: [{ title: "Look for peeling paint and bare wood", days: 365, minutes: 20, cost: 0 }],
+  },
+  electrical_panel: { label: "Electrical panel", life: 40, cost: 3000, impact: "high", maintenance: [] },
+  ev_charger: { label: "EV charger", life: 10, cost: 1200, impact: "low", maintenance: [] },
+  garbage_disposal: { label: "Garbage disposal", life: 12, cost: 350, impact: "low", maintenance: [] },
   roof: {
     label: "Roof (asphalt shingle)", life: 22, cost: 12000, impact: "high",
     maintenance: [

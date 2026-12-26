@@ -1,6 +1,6 @@
 # Whole Home
 
-Film a walkthrough, photograph your rooms or add a floor plan, and get a 3D model of your
+Film a walkthrough, photograph your rooms or add a floor plan or listing sheet, and get a 3D model of your
 house to scale, with the furniture and appliances already in it. On top of that: when each one will
 likely fail, upkeep and projects, and an inventory of the fridge, pantry and everything else.
 The lists update each other. Ask questions in plain words and get answers from your own records.

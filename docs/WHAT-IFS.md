@@ -17,6 +17,12 @@ Situations real people run into, and what the app does. Check new features again
 | the app closes after my photos are read | The result and corrections are still there for 20 hours |
 | the upload fails halfway | Try again. Nothing uploads twice |
 | I'd rather film than take photos | Film one floor. The phone picks the sharpest stills and the video never leaves it |
+| I only have the listing | It gives every room its size. Where rooms sit is a guess, and the app says so |
+| the listing covers floors I haven't filmed | They are offered, not added, because a listing doesn't say how rooms connect |
+| the listing and my video disagree | The video decides the shape, and the room is marked with the size the listing gives |
+| the listing repeats an appliance in my photos, or one I already have | It isn't added twice. It only fills in a missing age |
+| the listing only says the kitchen was redone | The appliances get that year, marked as a guess |
+| my listing has names, phone numbers and prices on it | Claude sees the file to read it, but the app keeps none of those, nor the file |
 | someone walks through the picture | Pictures with people in them are left out and deleted |
 | a photo is too dark to read | It is shown so you can place it yourself or leave it out |
 | the furniture is in the wrong place, or I move it | Open the room, tap it, then move, turn or remove it |

@@ -4,7 +4,7 @@ P="psql -v ON_ERROR_STOP=1 -h /var/run/postgresql -p 5544 -U postgres"
 $P -qc "drop database if exists app with (force)" -c "create database app"
 $P -d app -q -f tests/db/00_supabase_stub.sql >/dev/null
 for f in supabase/migrations/*.sql; do $P -d app -q -f $f >/dev/null; done
-$P -d app -qc "insert into auth.users values ('00000000-0000-4000-8000-00000000000c','c@test.dev'),('00000000-0000-4000-8000-00000000000d','d@test.dev'),('00000000-0000-4000-8000-00000000000e','e@test.dev'),('00000000-0000-4000-8000-00000000000f','f@test.dev')"
+$P -d app -qc "insert into auth.users values ('00000000-0000-4000-8000-00000000000c','c@test.dev'),('00000000-0000-4000-8000-00000000000d','d@test.dev'),('00000000-0000-4000-8000-00000000000e','e@test.dev'),('00000000-0000-4000-8000-00000000000f','f@test.dev'),('00000000-0000-4000-8000-000000000010','g@test.dev'),('00000000-0000-4000-8000-000000000011','h@test.dev')"
 $P -d app -qc "alter role authenticator login password 'x'"
 SECRET=test-secret-test-secret-test-secret-1234
 cat > $S/pgrst.conf <<C

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assemble, layout, uniqueName, type DraftRoom } from "@/lib/house/draft";
+import { checkListing, disagrees, installedOn, pairSystems, unseen, type ListingFindings, type ListingReading } from "@/lib/house/listing";
 import { fitsReader, jpegSize, readerSize } from "@/lib/house/image-size";
 import { checkHouse, type HouseReading } from "@/lib/house/reading";
 import { area, clash, corners, feet, holes, onPlan, openings, RoomLayout, things, walls, type Pt } from "@/lib/house/space";
@@ -8,7 +9,7 @@ type Raw = HouseReading["rooms"][number];
 const at = (p: Pt[]) => p.map(([x, y]) => ({ x, y }));
 const rect = (x1: number, y1: number, x2: number, y2: number) => at([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
 const raw = (name: string, outline: Raw["outline"], o: Partial<Raw> = {}): Raw =>
-  ({ name, existing: null, type: "bedroom", level: 0, photos: [], outline, ceiling_ft: 8, floor_material: null, floor_color: null, wall_color: null, lower_wall_color: null, openings: [], things: [], ...o });
+  ({ name, existing: null, listing: null, type: "bedroom", level: 0, photos: [], outline, ceiling_ft: 8, floor_material: null, floor_color: null, wall_color: null, lower_wall_color: null, openings: [], things: [], ...o });
 const pics = [1, 2, 3, 4].map((n) => ({ id: `p${n}`, width: 1000, height: 500, plan: false }));
 const found = (rooms: Raw[], o: Partial<HouseReading> = {}, photos = pics, film = false) => checkHouse({ rooms, appliances: [], sizes_from: "estimated", people: [], unusable: [], ...o }, photos, film);
 const clear = (rooms: (Parameters<typeof clash>[0] & { floor: number })[]) => rooms.every((a, i) => rooms.every((b, j) => i >= j || a.floor !== b.floor || !clash(a, b)));
@@ -151,5 +152,65 @@ describe("image size", () => {
     expect(jpegSize(jpeg)).toEqual({ w: 800, h: 600 });
     expect(jpegSize(Uint8Array.from([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
     expect(jpegSize(jpeg.slice(0, 9))).toBeNull();
+  });
+});
+
+describe("a listing sheet", () => {
+  const sheet = (o: Partial<ListingFindings> = {}): ListingFindings => ({ year_built: null, square_feet: null, systems: [], rooms: [
+    { name: "Living Room", type: "living", level: 0, w: 12, d: 24 }, { name: "Bedroom 2", type: "bedroom", level: 1, w: 12, d: 12 }, { name: "Bedroom 3", type: "bedroom", level: 1, w: 11, d: 20 }, { name: "Primary Bedroom", type: "bedroom", level: 2, w: 20, d: 14 },
+  ], ...o });
+  const upstairs = [raw("Blue room", rect(0, 0, 10, 10), { level: 1, listing: "Bedroom 2" }), raw("Kids", rect(10, 0, 20, 10), { level: 1, listing: "bedroom 3" }), raw("Primary Bedroom", rect(0, 10, 20, 22), { level: 1 })];
+
+  it("keeps only facts it can use", () => {
+    const r = checkListing({ year_built: 3000, square_feet: 5, rooms: [
+      { name: " Living  Room ", type: "living", level: 0, side_1_ft: 12.2, side_2_ft: 21 }, { name: "living room", type: "living", level: 0, side_1_ft: 1, side_2_ft: 1 }, { name: "Rec Room", type: "other", level: -1, side_1_ft: null, side_2_ft: 14 },
+    ], systems: [
+      { kind: "roof", name: "Roof", brand: null, room: "The moon", year: 2018, year_from: "stated" }, { kind: "range", name: "Range", brand: " ", room: "living room", year: 2020, year_from: "renovation" },
+      { kind: "dryer", name: "Dryer", brand: null, room: null, year: 2050, year_from: "stated" }, { kind: "washer", name: "Washer", brand: null, room: null, year: 1925, year_from: "none" },
+      { kind: "windows", name: "Windows", brand: null, room: null, year: null, year_from: "none" }, { kind: "other", name: "Shed", brand: null, room: null, year: null, year_from: "none" },
+    ] } satisfies ListingReading, 2026);
+    expect(r.rooms).toEqual([{ name: "Living Room", type: "living", level: 0, w: 12, d: 21 }, { name: "Rec Room", type: "other", level: -1, w: null, d: null }]);
+    expect(r.systems.map((s) => [s.kind, s.year, s.guessed, s.room, s.brand])).toEqual([["roof", 2018, false, null, null], ["range", 2020, true, "Living Room", null], ["dryer", null, false, null, null], ["washer", null, false, null, null]]);
+    expect(r).toMatchObject({ year_built: null, square_feet: null });
+  });
+
+  it("sizes the drawing by its typical room, whichever way round sizes are printed", () => {
+    const { rooms, scale } = assemble([], found(upstairs), { listing: sheet() });
+    expect(scale).toBe("listing");
+    // Areas say 1.2 and 1.48 times bigger, so everything grows by the middle of the two.
+    expect(rooms[0]).toMatchObject({ w: 13.5, listing: "Bedroom 2", estimated: true });
+    expect(clear(layout(rooms))).toBe(true);
+    // A tape measure, a printed plan and rooms already saved all beat a listing.
+    expect(assemble([], found(upstairs), { listing: sheet(), measured: { room: 0, feet: 11 } }).scale).toBe("known");
+    expect(assemble([], found(upstairs, { sizes_from: "printed" }), { listing: sheet() }).scale).toBe("printed");
+    expect(assemble([room("Den", 10, 10, { at: { x: 0, y: 0 } })], found(upstairs), { listing: sheet() }).scale).toBe("guess");
+    expect(assemble([], found(upstairs), { listing: sheet({ rooms: [] }) }).scale).toBe("guess");
+  });
+
+  it("says when a room clearly differs, and does not mix up two floors", () => {
+    const { rooms } = assemble([], found(upstairs), { listing: sheet() });
+    expect(disagrees({ w: 13, d: 12 }, sheet().rooms[1])).toBe(false);
+    expect(disagrees({ w: 20, d: 11 }, sheet().rooms[2])).toBe(false);
+    expect(disagrees({ w: 17, d: 11 }, sheet().rooms[2])).toBe(true);
+    // The listing's primary bedroom is on the third floor. The one drawn on the second is not it.
+    expect(rooms[2]!.listing).toBeNull();
+    expect(unseen(sheet(), rooms).map((r) => [r.name, r.floor, r.at])).toEqual([["Living Room", 0, null], ["Primary Bedroom", 2, null]]);
+  });
+
+  it("does not offer the only bathroom on a floor twice", () => {
+    const bath = (name: string, level = 1) => ({ name, type: "bathroom" as const, level, w: null, d: null });
+    const drawn = [room("Bathroom", 6, 9, { floor: 1, icon: "bath" })];
+    const names = (rooms: ListingFindings["rooms"]) => unseen(sheet({ rooms }), drawn).map((r) => r.name);
+    expect(names([bath("Main Bath")])).toEqual([]);
+    // With two listed there is no telling which one was filmed.
+    expect(names([bath("Main Bath"), bath("Hall Bath"), bath("Basement Bath", -1)])).toEqual(["Main Bath", "Hall Bath", "Basement Bath"]);
+  });
+
+  it("dates what the pictures found and adds only the rest", () => {
+    const s = (kind: ListingFindings["systems"][number]["kind"], where: string | null = null) => ({ kind, name: kind, brand: null, room: where, year: null, guessed: false });
+    const { dated, extra } = pairSystems([s("refrigerator"), s("refrigerator", "Kitchen"), s("roof")], [{ kind: "refrigerator", room: "kitchen" }, { kind: "range", room: "Kitchen" }]);
+    expect([...dated]).toEqual([[0, 1]]);
+    expect(extra).toEqual([0, 2]);
+    expect([installedOn(2018, "2026-12-26"), installedOn(2026, "2026-03-01"), installedOn(null, "2026-03-01")]).toEqual(["2018-07-01", "2026-03-01", null]);
   });
 });

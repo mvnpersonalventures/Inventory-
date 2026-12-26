@@ -73,6 +73,8 @@ flowchart LR
   B[Floor plan] --> U --> S[(Private bucket)]
   S --> R[Claude draws the home in one go:<br/>walls, openings, furniture, colors]
   R --> G[Code tidies it: scale, shared walls,<br/>no overlaps]
+  L[Listing sheet] --> X[Claude copies room sizes,<br/>equipment and years] --> R & G
+  X --> D
   G --> D[Person reviews and corrects] --> V[Saved in one step] --> M[3D model]
 ```
 
@@ -80,8 +82,9 @@ flowchart LR
 - **Claude reports what it sees. Code decides where things go** (`lib/house/draft.ts`), so corrections are instant, free and never leave rooms overlapping.
 - **A room's shape and contents** are one JSON value, `areas.layout`, whose format is in `lib/house/space.ts`. Walls may run at any angle.
 - **The 3D model** (`components/house/scene`) builds every wall and piece of furniture from that value with three.js, which loads only on screens that show a house. Furniture is drawn by kind, size and color, so a sofa looks like a sofa, not like your exact sofa. Without 3D support the app draws a flat version.
+- **Listing sheets** (`lib/house/listing.ts`). The PDF goes to Claude inside the request, is never stored, and is measured first so a long contract is refused before it costs anything. The format has no field for names, phone numbers, prices or addresses. The typical difference between listed and drawn rooms sets the scale, so one badly rounded room can't. Rooms no picture shows are offered rather than placed. Equipment is matched by kind and room against what the photos found and what the home already has.
 - **People.** Pictures the reader says show a person are dropped from the house and erased with the other unused ones.
-- **Scale**, best evidence first: a room the person measured, sizes printed on the plan, the home's square feet, a typical room. Anything not measured is labelled an estimate everywhere, including to the assistant.
+- **Scale**, best evidence first: a room the person measured, sizes printed on the plan, sizes on a listing sheet, the home's square feet, a typical room. Anything not measured is labelled an estimate everywhere, including to the assistant.
 - **Exact positions.** Pictures are sent at a size the model does not resize, so an appliance's pin lands where it stands. This needs Claude 4.7 or later (`HOUSE_MODEL`).
 - **Limits.** Photos cannot give survey-grade sizes, and without a plan the arrangement of rooms is judged from what is seen through doorways. It is a scaled model, not a photorealistic scan. A true 3D scan needs the depth sensor on a Pro iPhone, which only a native app can use.
 - **Cost.** Not yet measured. The earlier estimate of $0.20 to $0.50 for 24 photos and a plan was for a shorter answer, worked out from image sizes and list prices, not measured.
@@ -115,6 +118,7 @@ actuarial data. People can override both per appliance.
 | Runaway AI cost | Monthly cap per home and hourly cap per person, summed in Postgres before every call. If the check fails, no call is made. Unknown models are priced high. |
 | Prompt injection | Read-only tools, proposals only, fields stripped of separators, output rendered as plain text |
 | Pictures of the inside of someone's home | Served only to signed-in members, checked twice, with no shareable links. Location data is removed on the phone. Floor plans, unmatched photos and photos of deleted rooms are erased within about two days. Appliance label photos are never stored. |
+| Names, prices and phone numbers on a listing sheet | The file is read once and never stored. The reading format has nowhere to put them. |
 | Malicious uploads | House photos are checked on the server for type, true dimensions and size. Members cannot write files to that bucket. |
 | People who leave | Deleting an account erases every home nobody else lives in, files first. A shared home stays and always keeps an owner. |
 | Server-side requests to internal hosts | Push endpoints must belong to a known push service |

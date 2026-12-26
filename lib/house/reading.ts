@@ -23,6 +23,7 @@ export const HouseReading = z.object({
   rooms: z.array(z.object({
     name: z.string(),
     existing: z.string().nullable().describe("The exact name from the list of known rooms if this is one of them, else null"),
+    listing: z.string().nullable().describe("The exact name from the listing sheet's rooms if this is one of them, else null"),
     type: z.enum(ROOM_TYPES),
     level,
     photos: z.array(z.number().int()).describe("Picture numbers mostly showing this room, best overview first. Leave out pictures with a person in them."),
@@ -78,7 +79,7 @@ export function checkHouse(r: HouseReading, photos: { id: string; width: number;
   const usable = (n: number) => photos[n - 1] && !photos[n - 1]!.plan && !people.has(n);
   const rooms = r.rooms.slice(0, 60).map(({ photos: numbers, ...room }) => ({
     ...room,
-    name: clip(room.name, 34) || "Room",
+    name: clip(room.name, 34) || "Room", listing: room.listing ? clip(room.listing, 34) || null : null,
     floor_color: hex(room.floor_color), wall_color: hex(room.wall_color), lower_wall_color: hex(room.lower_wall_color),
     things: room.things.slice(0, 80).map((t) => ({ ...t, name: clip(t.name, 60) || "Object", color: hex(t.color) })),
     // One photo, one room: the first to claim it wins.

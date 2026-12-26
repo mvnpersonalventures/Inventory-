@@ -4,7 +4,7 @@ import { loadHome } from "@/lib/home/load";
 import type { DraftRoom } from "@/lib/house/draft";
 import { pageContext } from "@/lib/page";
 
-export const metadata = { title: "Add photos" };
+export const metadata = { title: "Add to your house" };
 
 export default async function AddPhotosPage({ searchParams }: { searchParams: Promise<{ room?: string }> }) {
   const { room } = await searchParams;
@@ -16,5 +16,5 @@ export default async function AddPhotosPage({ searchParams }: { searchParams: Pr
   }]));
   if (known.length === 0) redirect("/house");
   const only = known.find((r) => r.key === room);
-  return <HouseBuilder homeId={household.household_id} known={known} only={only && { id: only.key, name: only.name }} />;
+  return <HouseBuilder homeId={household.household_id} today={today} known={known} only={only && { id: only.key, name: only.name }} />;
 }
