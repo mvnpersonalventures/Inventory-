@@ -8,6 +8,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data: ${supabase}`,
+  // Stills are picked out of a video on the phone, straight from the chosen file.
+  "media-src 'self' blob:",
   `connect-src 'self' ${supabase}${dev ? " ws:" : ""}`,
   "worker-src 'self'",
   "object-src 'none'",

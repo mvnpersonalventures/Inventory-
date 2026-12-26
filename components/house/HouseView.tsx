@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
 import { bounds, floorName, iso, rotate, type Placed } from "@/lib/home/layout";
+import type { RoomLayout } from "@/lib/house/space";
 import { cn } from "@/lib/utils";
 
 export type ViewRoom = Placed & {
@@ -14,9 +15,13 @@ export type ViewRoom = Placed & {
   status: "ok" | "due" | "late";
   note: string | null;
   /** Appliances and fridges standing in the room. */
-  objects: { id: string; tall: boolean; status: "ok" | "due" | "late" }[];
+  objects: { id: string; kind: string; name: string; tall: boolean; status: "ok" | "due" | "late" }[];
+  /** Real shape, doors, windows and furniture. */
+  layout?: RoomLayout | null;
+  /** The size is a guess, not a measurement. */
+  estimated?: boolean;
   /** How the room really looks, from its photos. */
-  look?: { floor: string | null; wall: string | null; photo: string | null };
+  look?: { floor: string | null; wall: string | null; material?: string | null; photo: string | null };
 };
 
 const WALL = 5;
@@ -107,6 +112,7 @@ function RoomLabel({ room, z, font, real }: { room: ViewRoom; z: number; font: n
   );
 }
 
+/** A flat drawing of the house, for the moment before the 3D model loads and for phones that can't show it. */
 export function HouseView({ rooms, hasAttic, onOpen, legend }: { rooms: ViewRoom[]; hasAttic: boolean; onOpen?: (id: string) => void; legend?: boolean }) {
   const seen = rooms.some((r) => r.look);
   const [wantReal, setReal] = useState(true);

@@ -7,7 +7,7 @@ import type { Database } from "@/lib/supabase/types";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 type Tables = Database["public"]["Tables"];
-export type Area = Pick<Tables["areas"]["Row"], "id" | "name" | "icon" | "kind" | "parent_id" | "floor" | "x" | "y" | "w" | "d" | "is_default" | "size_estimated" | "floor_color" | "wall_color" | "floor_material">;
+export type Area = Pick<Tables["areas"]["Row"], "id" | "name" | "icon" | "kind" | "parent_id" | "floor" | "x" | "y" | "w" | "d" | "is_default" | "size_estimated" | "floor_color" | "wall_color" | "floor_material" | "layout">;
 export type Photo = Pick<Tables["area_photos"]["Row"], "id" | "area_id" | "width" | "height">;
 export type Asset = Tables["assets"]["Row"] & { place: string | null; forecast: Forecast | null };
 export type Task = Tables["maintenance_tasks"]["Row"];
@@ -16,7 +16,7 @@ export type Project = Tables["projects"]["Row"];
 /** Everything about the building. RLS limits it to the caller's household. */
 export async function loadHome(db: Db, householdId: string, today: string) {
   const [areas, assets, tasks, projects, photos, listed] = await Promise.all([
-    db.from("areas").select("id, name, icon, kind, parent_id, floor, x, y, w, d, is_default, size_estimated, floor_color, wall_color, floor_material")
+    db.from("areas").select("id, name, icon, kind, parent_id, floor, x, y, w, d, is_default, size_estimated, floor_color, wall_color, floor_material, layout")
       .eq("household_id", householdId).order("sort_order").order("name"),
     db.from("assets").select("*").eq("household_id", householdId).is("retired_at", null).order("name"),
     db.from("maintenance_tasks").select("*").eq("household_id", householdId).order("next_due_on"),

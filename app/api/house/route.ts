@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 /** Clears the floor plan so it can be rebuilt. Rooms and their contents stay. */
 export async function DELETE() {
   return withHousehold(async ({ db, household }) => {
-    const { error } = await db.from("areas").update({ floor: null, x: null, y: null, w: null, d: null })
+    const { error } = await db.from("areas").update({ floor: null, x: null, y: null, w: null, d: null, layout: null })
       .eq("household_id", household.household_id);
     return error ? dbFail(error) : Response.json({ ok: true });
   });

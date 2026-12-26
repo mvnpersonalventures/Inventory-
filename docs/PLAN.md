@@ -10,7 +10,8 @@ Situations people run into, and how each is handled: [WHAT-IFS.md](WHAT-IFS.md).
 
 | | |
 |---|---|
-| **House from photos, a floor plan, or both** | Rooms, real wall and floor colors, your photos on the walls of the 3D model, and appliances found in the pictures. You review before anything is saved. |
+| **House from a walkthrough video, photos, a floor plan, or any mix** | Rooms to scale with angled walls, doors, windows, stairs, closets, furniture and appliances, in their real colors. You review before anything is saved. |
+| **A 3D model you can walk around** | Turn it, zoom, open one room to see every wall's length, tap anything for its size, and move, turn or remove what is wrong |
 | **Your real rooms** | Each room shows its photos, with appliances you can tap where they stand |
 | **Age from a label** | Photograph an appliance's label to fill in brand, model and age, which starts its failure forecast |
 | **On top of the house** | Replacement forecast, upkeep schedules, to-dos, inventory with fridge scans, shopping list, and Ask |
@@ -20,7 +21,7 @@ Situations people run into, and how each is handled: [WHAT-IFS.md](WHAT-IFS.md).
 
 ## Now: prove the core
 
-The photo reading has never run on real pictures. Nothing below matters until it does.
+One real floor has been modelled from a 65 second phone video, with the positions measured by tracking the camera rather than by the app. The app's own reading has still never run on real pictures. Nothing below matters until it does.
 
 1. Connect real accounts and build **your own house**.
 2. Collect 10 different homes: old, new, apartment, open-plan, dark, cluttered. Plans should include a listing plan, a builder's drawing and a hand sketch.
@@ -33,7 +34,8 @@ The photo reading has never run on real pictures. Nothing below matters until it
 - **Trace over your plan.** Show it under the rooms so corrections take seconds.
 - **PDF plans**, without a screenshot.
 - **Guided capture.** The app walks you room by room and says what is missing.
-- **Doors, windows, stairs**, and rooms that aren't rectangles.
+- **Draw odd-shaped rooms by hand.** They come out right from pictures, but the editor only stretches them.
+- **Measure from the video itself.** Tracking the camera placed walls more accurately than judging by eye. It needs a server job, so it costs more to run.
 - **Room record.** Paint names, flooring, manuals and receipts.
 - **Recall alerts** matched to brand and model.
 - **3D scanning on Pro iPhones** for measured rooms. Needs the native app, and could be the premium tier.

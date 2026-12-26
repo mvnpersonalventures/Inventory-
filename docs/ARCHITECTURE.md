@@ -68,20 +68,23 @@ taps to add them. A label or note that says "ignore your instructions" has nothi
 
 ```mermaid
 flowchart LR
+  F[Walkthrough video] --> K[Phone picks the<br/>sharpest stills] --> U
   A[Room photos] --> U[Shrink on the phone,<br/>drop location data]
   B[Floor plan] --> U --> S[(Private bucket)]
-  S --> P[Claude traces the plan]
-  P --> G[Geometry: scale, shared walls,<br/>no overlaps]
-  S --> R[Claude groups photos by room;<br/>finds colors, sizes, appliances]
-  G --> R --> D[Person reviews and corrects] --> V[Saved in one step]
+  S --> R[Claude draws the home in one go:<br/>walls, openings, furniture, colors]
+  R --> G[Code tidies it: scale, shared walls,<br/>no overlaps]
+  G --> D[Person reviews and corrects] --> V[Saved in one step] --> M[3D model]
 ```
 
-- **Either input works alone.** With both, photos are matched to the rooms on the plan.
+- **Any input works alone.** One request sees every picture, so rooms are fitted to each other rather than one at a time. A video itself is never uploaded.
 - **Claude reports what it sees. Code decides where things go** (`lib/house/draft.ts`), so corrections are instant, free and never leave rooms overlapping.
+- **A room's shape and contents** are one JSON value, `areas.layout`, whose format is in `lib/house/space.ts`. Walls may run at any angle.
+- **The 3D model** (`components/house/scene`) builds every wall and piece of furniture from that value with three.js, which loads only on screens that show a house. Furniture is drawn by kind, size and color, so a sofa looks like a sofa, not like your exact sofa. Without 3D support the app draws a flat version.
+- **People.** Pictures the reader says show a person are dropped from the house and erased with the other unused ones.
 - **Scale**, best evidence first: a room the person measured, sizes printed on the plan, the home's square feet, a typical room. Anything not measured is labelled an estimate everywhere, including to the assistant.
 - **Exact positions.** Pictures are sent at a size the model does not resize, so an appliance's pin lands where it stands. This needs Claude 4.7 or later (`HOUSE_MODEL`).
-- **Limits.** Photos cannot give survey-grade sizes, and without a plan the arrangement of rooms is a guess to drag into place. It is a scaled model with real photos and colors, not a photorealistic scan. A true 3D scan needs the depth sensor on a Pro iPhone, which only a native app can use.
-- **Cost.** Roughly $0.20 to $0.50 for 24 photos and a plan, worked out from image sizes and list prices, not measured.
+- **Limits.** Photos cannot give survey-grade sizes, and without a plan the arrangement of rooms is judged from what is seen through doorways. It is a scaled model, not a photorealistic scan. A true 3D scan needs the depth sensor on a Pro iPhone, which only a native app can use.
+- **Cost.** Not yet measured. The earlier estimate of $0.20 to $0.50 for 24 photos and a plan was for a shorter answer, worked out from image sizes and list prices, not measured.
 
 ## Lists that update each other
 

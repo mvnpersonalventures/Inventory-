@@ -2,7 +2,7 @@ const { chromium, devices } = require('playwright'); const fs=require('fs');
 const S=process.env.S; let n=0,bad=0; const ok=(c,m)=>{n++; if(!c)bad++; console.log((c?'ok   ':'FAIL ')+m)};
 const day=(o)=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
 (async()=>{
- const b=await chromium.launch(); const errs=[];
+ const b=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}); const errs=[];
  const phone=async()=>{const c=await b.newContext({...devices['Pixel 7'],timezoneId:'America/Chicago',permissions:['notifications']});const p=await c.newPage();p.setDefaultTimeout(9000);
   p.on('pageerror',e=>errs.push('pageerror '+e.message)); p.on('console',m=>m.type()==='error'&&errs.push(m.text().slice(0,300))); p.on('dialog',d=>{console.log('   dialog:',d.message());d.accept()}); return {c,p}};
  const {c,p}=await phone(); const shot=(x,full=true)=>p.screenshot({path:`${S}/shots/${x}.png`,fullPage:full});
@@ -11,8 +11,8 @@ const day=(o)=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
  await p.goto('http://localhost:3000/'); await shot('01-signin'); await signIn(p,'a@test.dev');
  await p.waitForURL('**/onboarding'); ok(true,'new user goes to onboarding'); await p.fill('#name','Maple Street'); await p.click('text=Continue');
  await p.waitForURL('**/house'); await p.waitForSelector('text=Build your house'); await p.click('text=Answer a few questions'); await p.waitForURL('**by=questions'); await p.fill('#year','1998'); await shot('02-wizard');
- await p.click('text=Build my house'); await p.waitForURL('http://localhost:3000/'); await p.waitForSelector('svg a');
- ok(await p.locator('svg a').count()>=11,'house model shows all rooms: '+await p.locator('svg a').count());
+ await p.click('text=Build my house'); await p.waitForURL('http://localhost:3000/'); await p.waitForSelector('[data-room]');
+ ok(await p.locator('[data-room]').count()>=11,'house model shows all rooms: '+await p.locator('[data-room]').count());
  // appliances via UI
  await p.goto('http://localhost:3000/assets/new'); await p.selectOption('#kind','water_heater'); await p.selectOption('#area_id',{label:'Utility Closet'}); await p.fill('#installed_on','2014-05-01'); await shot('03-asset-new'); await p.click('button:has-text("Add appliance")');
  await p.waitForURL(/assets\/[0-9a-f-]{36}/); await p.waitForSelector('text=to fail in the next year'); await shot('04-asset');
@@ -37,26 +37,26 @@ const day=(o)=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
  await p.goto('http://localhost:3000/inventory?q=' + encodeURIComponent('x),id.neq.0,(')); ok(await p.locator('text=Nothing matches').count()===1,'search input cannot alter the query');
  // home + ask
  await p.goto('http://localhost:3000/'); await p.waitForTimeout(500); await shot('11-home'); await p.emulateMedia({colorScheme:'dark'}); await p.waitForTimeout(200); await shot('21-dark',false); await p.emulateMedia({colorScheme:'light'}); await p.click('button:has-text("Main floor")'); await p.waitForTimeout(200); await shot('12-main-floor',false); await p.click('[aria-label="Turn the house"]'); await p.waitForTimeout(200); await shot('13-turned',false);
- await p.click('svg a[aria-label^="Kitchen"]',{position:undefined}); await p.waitForURL('**/areas/*'); await p.waitForSelector('h1:has-text("Kitchen")'); await shot('14-kitchen'); ok(true,'tapping a room opens it');
+ await p.click('[data-room][aria-label^="Kitchen"]',{force:true}); await p.click('a:has-text("Open room")'); await p.waitForURL('**/areas/*'); await p.waitForSelector('h1:has-text("Kitchen")'); await shot('14-kitchen'); ok(true,'tapping a room opens it');
  await p.goto('http://localhost:3000/'); await p.fill('[name=q]',"I'm planning a BBQ, what do I need to buy?"); await p.keyboard.press('Enter'); await p.waitForURL('**/ask'); await p.waitForSelector('text=Add 3',{timeout:15000}); await p.waitForSelector('text=quick clean'); await p.waitForTimeout(300); await shot('15-ask');
  ok(await p.locator('[aria-label=Stop]').count()===0,'stop button goes away when done'); await p.click('text=Add 3'); await p.waitForSelector('text=Added. Open list'); await p.click('button:has-text("Add 1")'); await p.waitForTimeout(800);
  await p.goto('http://localhost:3000/shopping-list'); ok(await p.locator('text=Burger buns').count()===1,'assistant list saved to shopping list'); await p.click('[aria-label="Got Charcoal"]'); await p.waitForTimeout(600); await shot('16-shopping');
  await p.goto('http://localhost:3000/ask'); await p.waitForTimeout(600); ok(await p.locator('text=quick clean').count()===1,'chat survives navigation');
  await p.goto('http://localhost:3000/assets'); await shot('17-assets');
  // editor
- await p.goto('http://localhost:3000/house'); await p.waitForSelector('rect[aria-label^="Garage"]'); const g=p.locator('rect[aria-label^="Garage"]'); await g.scrollIntoViewIfNeeded(); const bx=await g.boundingBox();
- await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2); await p.mouse.down(); await p.mouse.move(bx.x+bx.width/2+18,bx.y+bx.height/2,{steps:4}); await p.mouse.up(); await p.waitForTimeout(700); await shot('18-editor'); const moved=await g.boundingBox(); await p.reload(); await p.waitForSelector('rect[aria-label^="Garage"]'); const kept=await g.boundingBox();
- console.log('   drag',bx.x,moved.x,kept.x); ok(moved.x>bx.x+3 && Math.abs(kept.x-moved.x)<1.5,'dragged room stays where it was dropped');
+ await p.goto('http://localhost:3000/house'); await p.waitForSelector('polygon[aria-label^="Garage"]'); const g=p.locator('polygon[aria-label^="Garage"]'); await g.scrollIntoViewIfNeeded(); const bx=await g.boundingBox();
+ await p.mouse.move(bx.x+bx.width/2,bx.y+bx.height/2); await p.mouse.down(); await p.mouse.move(bx.x+bx.width/2+18,bx.y+bx.height/2,{steps:4}); await p.mouse.up(); await p.waitForTimeout(700); await shot('18-editor'); const moved=await g.boundingBox(); await p.reload(); await p.waitForSelector('polygon[aria-label^="Garage"]'); const kept=await g.boundingBox();
+ console.log('   drag',bx.x,moved.x,kept.x); const mid=b=>b.x+b.width/2; ok(mid(moved)>mid(bx)+3 && Math.abs(mid(kept)-mid(moved))<1,'dragged room stays where it was dropped');
  await p.mouse.move(kept.x+kept.width/2,kept.y+kept.height/2); await p.mouse.down(); await p.mouse.move(kept.x-60,kept.y+kept.height/2,{steps:4}); await p.mouse.up(); await p.waitForTimeout(300); ok(await p.locator("text=Rooms can't overlap").count()===1,'overlapping drop refused');
  // settings/offline
  await p.goto('http://localhost:3000/settings'); await p.waitForTimeout(600); await shot('19-settings');
- await p.waitForTimeout(2500); await c.setOffline(true); await p.goto('http://localhost:3000/shopping-list'); ok(await p.locator('text=Burger buns').count()===1,'shopping list opens offline'); ok(await p.locator('text=Offline. Showing').count()===1,'offline banner'); await p.goto('http://localhost:3000/'); ok(await p.locator('svg a').count()>=11,'house opens offline'); await c.setOffline(false);
+ await p.waitForTimeout(2500); await c.setOffline(true); await p.goto('http://localhost:3000/shopping-list'); ok(await p.locator('text=Burger buns').count()===1,'shopping list opens offline'); ok(await p.locator('text=Offline. Showing').count()===1,'offline banner'); await p.goto('http://localhost:3000/'); await p.waitForSelector('canvas'); await p.waitForTimeout(1500); ok(await p.locator('[data-room]').count()>=11&&await p.locator('svg a').count()===0,'house opens offline, in 3D'); await c.setOffline(false);
  // second person
  const {p:q}=await phone(); await signIn(q,'b@test.dev'); await q.waitForURL('**/onboarding');
  await p.goto('http://localhost:3000/settings/household'); await p.fill('[type=email]','b@test.dev'); await p.click('button:has-text("Invite")'); const link=(await p.locator('p.break-all').innerText()).trim(); await shot('20-family');
  for(const u of ['/areas/'+fridge]){const r=await q.goto('http://localhost:3000'+u); ok(r.status()===404||q.url().includes('onboarding'),'stranger cannot open '+u.slice(0,7))}
  ok((await api(q,'POST','/api/items',{area_id:fridge,name:'x'})).s===403,'stranger cannot write');
- const {p:r}=await phone(); await r.goto(link); ok(r.url().includes('token'),'invite survives sign-in redirect'); await r.fill('#email','b@test.dev'); await r.click('text=Email me a code'); await r.fill('#code','123456'); await r.click('button:has-text("Sign in")'); await r.click('button:has-text("Join Maple Street")'); await r.waitForURL('http://localhost:3000/'); await r.waitForSelector('svg a'); ok(await r.locator('h1:has-text("Maple Street")').count()===1,'invited person joins the home');
+ const {p:r}=await phone(); await r.goto(link); ok(r.url().includes('token'),'invite survives sign-in redirect'); await r.fill('#email','b@test.dev'); await r.click('text=Email me a code'); await r.fill('#code','123456'); await r.click('button:has-text("Sign in")'); await r.click('button:has-text("Join Maple Street")'); await r.waitForURL('http://localhost:3000/'); await r.waitForSelector('[data-room]'); ok(await r.locator('h1:has-text("Maple Street")').count()===1,'invited person joins the home');
  await r.goto('http://localhost:3000/settings/household'); ok(await r.locator('text=Invite someone').count()===0,'members cannot invite');
  // sign out clears
  await p.goto('http://localhost:3000/settings'); await p.click('text=Sign out'); await p.waitForURL('**/sign-in'); await p.waitForTimeout(1200); ok(await p.evaluate(async()=>{for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())if(!/_next|icons|sign-in/.test(r.url))return false;return true}),'sign-out clears saved pages');

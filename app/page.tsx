@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Camera, ChevronRight, Pencil } from "lucide-react";
 import { AskBox } from "@/components/ask/AskBox";
 import { HomeSwitcher } from "@/components/homes/HomeSwitcher";
-import { HouseView } from "@/components/house/HouseView";
+import { House3D } from "@/components/house/House3D";
 import { WorkRow } from "@/components/plan/WorkRow";
 import { windowText } from "@/components/assets/ForecastText";
 import { addDays, dueLabel } from "@/lib/dates";
@@ -40,7 +40,7 @@ export default async function HomePage() {
 
       {rooms.length > 0 ? (
         <section aria-label="House model">
-          <HouseView rooms={rooms} hasAttic={hasAttic} legend />
+          <House3D rooms={rooms} hasAttic={hasAttic} legend />
         </section>
       ) : (
         <section className="card space-y-3">

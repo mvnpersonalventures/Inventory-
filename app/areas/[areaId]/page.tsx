@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { Camera, ChevronRight, Plus } from "lucide-react";
 import { AreaIcon } from "@/components/areas/icons";
 import { RiskLabel } from "@/components/assets/ForecastText";
+import { RoomModel } from "@/components/house/RoomModel";
 import { RoomPhotos } from "@/components/house/RoomPhotos";
 import { ItemList } from "@/components/items/ItemList";
 import { WorkRow } from "@/components/plan/WorkRow";
 import { loadHome } from "@/lib/home/load";
+import { toView } from "@/lib/home/view";
+import { feet } from "@/lib/house/space";
 import { sortWork } from "@/lib/home/planner";
 import { pageContext } from "@/lib/page";
 
@@ -30,14 +33,18 @@ export default async function AreaPage({ params }: { params: Promise<{ areaId: s
   ]);
   const work = sortWork(home.work.filter((w) => mine.has(w.id)), today);
 
+  const placed = area.kind === "storage" ? undefined : toView(home, today).rooms.find((r) => r.id === areaId);
+
   return (
     <div className="space-y-7">
       <header>
         <h1>{area.name}</h1>
         <p className="text-muted">
-          {parent ? <>In the <Link href={`/areas/${parent.id}`} className="underline">{parent.name}</Link></> : area.w ? `${area.size_estimated ? "About " : ""}${area.w} × ${area.d} ft${area.floor_material && area.floor_material !== "other" ? `, ${area.floor_material} floor` : ""}` : <Link href="/house" className="underline">Place it on your floor plan</Link>}
+          {parent ? <>In the <Link href={`/areas/${parent.id}`} className="underline">{parent.name}</Link></> : area.w ? `${area.size_estimated ? "About " : ""}${feet(area.w)} × ${feet(area.d!)}${area.floor_material && area.floor_material !== "other" ? `, ${area.floor_material} floor` : ""}` : <Link href="/house" className="underline">Place it on your floor plan</Link>}
         </p>
       </header>
+
+      {placed && <RoomModel room={placed} key={area.id} />}
 
       {area.kind !== "storage" && area.floor !== null && (
         <RoomPhotos room={{ id: area.id, name: area.name }} photos={home.photos.filter((p) => p.area_id === area.id).map((p) => ({

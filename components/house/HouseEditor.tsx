@@ -7,7 +7,8 @@ import { Camera, Plus } from "lucide-react";
 import { AREA_ICON_OPTIONS } from "@/components/areas/icons";
 import { Sheet } from "@/components/ui/Sheet";
 import { api, messageOf } from "@/lib/client";
-import { bounds, floorName, overlaps, type Placed } from "@/lib/home/layout";
+import { bounds, floorName, type Placed } from "@/lib/home/layout";
+import { clash, corners, onPlan } from "@/lib/house/space";
 import type { Area } from "@/lib/home/load";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,7 @@ type Geometry = Placed & { floor: number };
 type PlacedArea = Area & Geometry;
 const isPlaced = (a: Area): a is PlacedArea => a.floor !== null;
 const MARGIN = 14;
+const half = (v: number) => Math.round(v * 2) / 2;
 
 type Drag = { id: string; mode: "move" | "resize"; startX: number; startY: number; from: Geometry; at: Geometry; moved: boolean };
 
@@ -40,7 +42,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
   const unplaced = areas.filter((a) => !isPlaced(a) && a.kind !== "storage");
   const storage = areas.filter((a) => a.kind === "storage");
 
-  const clashes = (id: string, g: Geometry) => placed.some((o) => o.id !== id && o.floor === g.floor && overlaps(o, g));
+  const clashes = (id: string, g: Geometry) => placed.some((o) => o.id !== id && o.floor === g.floor && clash(o, { ...g, layout: areas.find((a) => a.id === id)?.layout }));
 
   async function save(id: string, patch: { name?: string; icon?: string; parent_id?: string | null; geometry?: Geometry | null; size_estimated?: boolean; floor_color?: string; wall_color?: string }) {
     const before = areas;
@@ -68,7 +70,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
   function freeSpot(w: number, d: number): Geometry {
     for (let y = 0; y <= size.d; y += 2)
       for (let x = 0; x <= size.w; x += 2)
-        if (!here.some((o) => overlaps(o, { x, y, w, d }))) return { floor, x, y, w, d };
+        if (!here.some((o) => clash(o, { x, y, w, d }))) return { floor, x, y, w, d };
     return { floor, x: size.w, y: 0, w, d };
   }
 
@@ -89,8 +91,8 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
   function move(e: React.PointerEvent) {
     if (!drag) return;
     const p = toFeet(e);
-    const dx = Math.round(p.x - drag.startX);
-    const dy = Math.round(p.y - drag.startY);
+    const dx = half(p.x - drag.startX);
+    const dy = half(p.y - drag.startY);
     const f = drag.from;
     const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
     const at = drag.mode === "move"
@@ -155,7 +157,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
           <pattern id="grid" width={5} height={5} patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="rgb(var(--border))" strokeWidth={0.12} /></pattern>
         </defs>
         <rect width={view.w} height={view.d} fill="url(#grid)" />
-        {below.map((a) => <rect key={a.id} x={a.x} y={a.y} width={a.w} height={a.d} fill="none" stroke="rgb(var(--border))" strokeWidth={0.3} strokeDasharray="1 1" />)}
+        {below.map((a) => <polygon key={a.id} points={onPlan(a).map((p) => p.join()).join(" ")} fill="none" stroke="rgb(var(--border))" strokeWidth={0.3} strokeDasharray="1 1" />)}
         {here.map((a) => {
           const g = drag?.id === a.id ? drag.at : a;
           const bad = drag?.id === a.id && clashes(a.id, g);
@@ -165,7 +167,7 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
           const top = g.y + g.d / 2 + font * (0.6 - lines.length * 0.5);
           return (
             <g key={a.id}>
-              <rect x={g.x} y={g.y} width={g.w} height={g.d} tabIndex={0} role="button" aria-label={`${a.name}, ${g.w} by ${g.d} feet`} aria-pressed={on}
+              <polygon points={corners({ ...g, layout: a.layout }).map(([x, y]) => `${g.x + x},${g.y + y}`).join(" ")} tabIndex={0} role="button" aria-label={`${a.name}, ${g.w} by ${g.d} feet`} aria-pressed={on}
                 onPointerDown={(e) => down(e, a, "move")} onKeyDown={(e) => key(e, a)}
                 fill={bad ? "rgb(var(--late))" : on ? "rgb(var(--accent) / 0.18)" : "rgb(var(--floor))"}
                 stroke={on ? "rgb(var(--accent))" : "rgb(var(--wall-side))"} strokeWidth={on ? 0.5 : 0.35} className="cursor-move touch-none focus-visible:[stroke:rgb(var(--fg))]" style={{ outline: "none" }} />
@@ -202,8 +204,8 @@ export function HouseEditor({ initial }: { initial: Area[] }) {
             {isPlaced(selected) && (["w", "d"] as const).map((k) => (
               <div key={k}>
                 <label className="label" htmlFor={`room-${k}`}>{k === "w" ? "Width (ft)" : "Depth (ft)"}</label>
-                <input id={`room-${k}`} className="input" type="number" inputMode="numeric" min={2} max={200} defaultValue={selected[k]} key={selected[k]}
-                  onBlur={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 2 && v <= 200 && v !== selected[k]) place(selected.id, { floor: selected.floor, x: selected.x, y: selected.y, w: selected.w, d: selected.d, [k]: v }); }} />
+                <input id={`room-${k}`} className="input" type="number" inputMode="decimal" step={0.5} min={2} max={200} defaultValue={selected[k]} key={selected[k]}
+                  onBlur={(e) => { const v = half(Number(e.target.value)); if (v >= 2 && v <= 200 && v !== selected[k]) place(selected.id, { floor: selected.floor, x: selected.x, y: selected.y, w: selected.w, d: selected.d, [k]: v }); }} />
               </div>
             ))}
             {isPlaced(selected) && (

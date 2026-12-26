@@ -1,103 +1,118 @@
 import { describe, expect, it } from "vitest";
-import { overlaps, type Placed } from "@/lib/home/layout";
-import { addPhotos, layout, planRooms, uniqueName, type DraftRoom } from "@/lib/house/draft";
+import { assemble, layout, uniqueName, type DraftRoom } from "@/lib/house/draft";
 import { fitsReader, jpegSize, readerSize } from "@/lib/house/image-size";
-import { checkPhotos, type PhotoReading, type PlanReading } from "@/lib/house/reading";
+import { checkHouse, type HouseReading } from "@/lib/house/reading";
+import { area, clash, corners, feet, holes, onPlan, openings, RoomLayout, things, walls, type Pt } from "@/lib/house/space";
 
-type Raw = PlanReading["rooms"][number];
-const raw = (name: string, x1: number, y1: number, x2: number, y2: number, o: Partial<Raw> = {}): Raw =>
-  ({ name, type: "bedroom", plan: 1, level: 0, box: { x1, y1, x2, y2 }, width_ft: null, depth_ft: null, ...o });
-const clear = (rooms: (Placed & { floor: number })[]) =>
-  rooms.every((a, i) => rooms.every((b, j) => i >= j || a.floor !== b.floor || !overlaps(a, b)));
+type Raw = HouseReading["rooms"][number];
+const at = (p: Pt[]) => p.map(([x, y]) => ({ x, y }));
+const rect = (x1: number, y1: number, x2: number, y2: number) => at([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
+const raw = (name: string, outline: Raw["outline"], o: Partial<Raw> = {}): Raw =>
+  ({ name, existing: null, type: "bedroom", level: 0, photos: [], outline, ceiling_ft: 8, floor_material: null, floor_color: null, wall_color: null, lower_wall_color: null, openings: [], things: [], ...o });
+const pics = [1, 2, 3, 4].map((n) => ({ id: `p${n}`, width: 1000, height: 500, plan: false }));
+const found = (rooms: Raw[], o: Partial<HouseReading> = {}, photos = pics, film = false) => checkHouse({ rooms, appliances: [], sizes_from: "estimated", people: [], unusable: [], ...o }, photos, film);
+const clear = (rooms: (Parameters<typeof clash>[0] & { floor: number })[]) => rooms.every((a, i) => rooms.every((b, j) => i >= j || a.floor !== b.floor || !clash(a, b)));
 const room = (key: string, w: number, d: number, o: Partial<DraftRoom> = {}): DraftRoom => ({
   key, area_id: null, name: key, icon: "box", kind: "room", floor: 0, w, d, at: null, estimated: true,
-  floor_color: null, wall_color: null, floor_material: null, photo_ids: [], connects: [], ...o,
+  floor_color: null, wall_color: null, floor_material: null, photo_ids: [], layout: null, ...o,
 });
+const thing = (kind: Raw["things"][number]["kind"], x1: number, y1: number, x2: number, y2: number): Raw["things"][number] =>
+  ({ kind, name: kind, x1, y1, x2, y2, height_ft: 3, base_ft: 0, faces: "down", color: "#ABCDEF" });
 
-describe("floor plans", () => {
-  // Drawn at 20 px per foot, with 6-inch walls between rooms.
-  const plan = [raw("Living", 100, 100, 500, 400), raw("Kitchen", 510, 100, 750, 400), raw("Bedroom", 100, 410, 400, 650), raw("Bath", 410, 410, 750, 650)];
+describe("a drawing of the house", () => {
+  const plan = [raw("Living", rect(10, 10, 30.2, 25)), raw("Kitchen", rect(30.5, 10.2, 42, 25.1)), raw("Bedroom", rect(10.1, 25.4, 25, 37)), raw("Bath", rect(25.2, 25.3, 42.1, 37))];
 
-  it("uses printed sizes for scale and closes the gaps left by walls", () => {
-    const rooms = plan.map((r) => (r.name === "Living" ? { ...r, width_ft: 15, depth_ft: 20 } : r)); // read sideways
-    const { rooms: out, scale } = planRooms({ rooms }, {});
+  it("closes gaps between walls and starts at the corner", () => {
+    const { rooms, scale } = assemble([], found(plan, { sizes_from: "printed" }));
     expect(scale).toBe("printed");
-    expect(out[0]).toMatchObject({ name: "Living", at: { x: 0, y: 0 }, w: 20, d: 15, estimated: false });
-    expect(out[1]!.at!.x).toBe(20);
-    expect(out[2]!.at!.y).toBe(15);
-    expect(clear(layout(out))).toBe(true);
-  });
-
-  it("scales from square feet, and a measured room beats everything", () => {
-    const bySqft = planRooms({ rooms: plan }, { sqft: 900 });
-    expect(bySqft.scale).toBe("sqft");
-    const total = bySqft.rooms.reduce((s, r) => s + r.w * r.d, 0);
-    expect(Math.abs(total - 900)).toBeLessThan(90);
-    const known = planRooms({ rooms: plan }, { sqft: 900, known: { room: 0, feet: 40 } });
-    expect(known.scale).toBe("known");
-    expect(known.rooms[0]!.w).toBe(40);
-    expect(planRooms({ rooms: plan }, { known: { room: 3, feet: 17 } }).rooms[3]!.w).toBe(17);
-    expect(planRooms({ rooms: plan }, {}).scale).toBe("guess");
-  });
-
-  it("separates rooms whose boxes overlap, keeping the closet inside a bedroom", () => {
-    const { rooms } = planRooms({ rooms: [raw("Bedroom", 0, 0, 400, 400, { width_ft: 20, depth_ft: 20 }), raw("Closet", 300, 0, 400, 120)] }, {});
-    const placed = layout(rooms);
-    expect(clear(placed)).toBe(true);
-    expect(placed.find((r) => r.name === "Closet")).toMatchObject({ w: 5, d: 6 });
-    expect(placed.find((r) => r.name === "Bedroom")!.w * placed.find((r) => r.name === "Bedroom")!.d).toBeGreaterThanOrEqual(280);
-  });
-
-  it("lines up floors, keeps names unique, and puts two drawings of a floor side by side", () => {
-    const { rooms } = planRooms({ rooms: [
-      raw("Bedroom", 100, 100, 300, 300), raw("Bedroom", 900, 500, 1100, 700, { level: 1 }), raw("Garage", 50, 50, 250, 250, { plan: 2 }),
-    ] }, {});
-    expect(rooms.map((r) => r.name).sort()).toEqual(["Bedroom", "Bedroom 2", "Garage"]);
-    expect(rooms.find((r) => r.floor === 1)!.at).toEqual({ x: 0, y: 0 });
+    expect(rooms[0]).toMatchObject({ name: "Living", at: { x: 0, y: 0 }, w: 20.5, d: 15, estimated: false });
+    expect(rooms[1]!.at!.x).toBe(20.5);
+    expect(rooms[2]!.at!.y).toBe(15);
     expect(clear(layout(rooms))).toBe(true);
   });
 
-  it("survives nonsense", () => {
-    expect(planRooms({ rooms: [] }, {}).rooms).toEqual([]);
-    const { rooms } = planRooms({ rooms: [raw("", 500, 400, 100, 100), raw("Same", 100, 100, 500, 400), raw("Line", 5, 5, 5, 900), raw("Far", 0, 0, 90000, 90000)] }, {});
+  it("scales from square feet, and a measured room beats everything", () => {
+    const sqft = assemble([], found(plan), { sqft: 3456 });
+    expect(sqft.scale).toBe("sqft");
+    expect(Math.abs(sqft.rooms.reduce((s, r) => s + r.w * r.d, 0) - 3456)).toBeLessThan(80);
+    const known = assemble([], found(plan), { sqft: 3456, measured: { room: 1, feet: 23 } });
+    expect(known).toMatchObject({ scale: "known" });
+    expect(known.rooms[1]).toMatchObject({ w: 23, estimated: false });
+    expect(clear(layout(known.rooms))).toBe(true);
+  });
+
+  it("keeps an angled wall, and rooms on both sides of it", () => {
+    const { rooms } = assemble([], found([
+      raw("Hall", at([[14, 8], [20, 8], [20, 20], [18, 20], [18, 17], [14, 13]]), { type: "other" }),
+      raw("Study", at([[0, 13], [14, 13], [18, 17], [18, 24], [0, 24]]), { openings: [{ kind: "door", x1: 15, y1: 13.8, x2: 16.8, y2: 15.6 }] }),
+    ]));
     const placed = layout(rooms);
+    expect(placed[0]).toMatchObject({ x: 14, y: 0, w: 6, d: 12 });
+    expect(placed[1]).toMatchObject({ x: 0, y: 5, w: 18, d: 11 });
+    expect(clash(placed[0]!, placed[1]!)).toBe(false);
+    // The door sits on the angled wall itself.
+    const slant = walls(corners(placed[1]!)).find((w) => w.a[0] !== w.b[0] && w.a[1] !== w.b[1])!;
+    expect(holes(slant, openings(placed[1]!))).toHaveLength(1);
+  });
+
+  it("gives an overlap to the smaller room and keeps the bigger one L-shaped", () => {
+    const { rooms } = assemble([], found([raw("Bedroom", rect(0, 0, 14, 12)), raw("Closet", rect(10, 8, 14, 12), { type: "closet" })]));
+    const placed = layout(rooms);
+    expect(corners(placed[0]!)).toHaveLength(6);
+    expect(area(onPlan(placed[0]!))).toBe(14 * 12 - 16);
     expect(clear(placed)).toBe(true);
-    for (const r of placed) expect(r.w >= 2 && r.w <= 200 && r.d >= 2 && r.d <= 200 && r.x >= 0 && r.x <= 500 && r.y >= 0 && r.y <= 500).toBe(true);
+  });
+
+  it("survives nonsense", () => {
+    const { rooms } = assemble([], found([raw("Line", at([[0, 0], [9, 0]])), raw("Speck", rect(0, 0, 1, 1)), raw("Wild", rect(NaN, 0, 5, 5)), raw("Same", rect(0, 0, 10, 10)), raw("Same", rect(0, 0, 10, 10))]));
+    expect(rooms.map((r) => r.name)).toEqual(["Line", "Speck", "Wild", "Same", "Same 2"]);
+    expect(clear(layout(rooms))).toBe(true);
+  });
+
+  it("keeps furniture inside the walls and closets outside them, in a form the database takes", () => {
+    const { rooms } = assemble([], found([raw("Den", rect(5, 5, 17, 15), { lower_wall_color: "#AABBCC", things: [thing("sofa", 15, 6, 19, 9), thing("closet", 17.2, 5.1, 20, 9)], openings: [{ kind: "window", x1: 8, y1: 5.6, x2: 11, y2: 5.6 }, { kind: "door", x1: 60, y1: 60, x2: 63, y2: 60 }] })]));
+    const l = rooms[0]!.layout!;
+    expect(RoomLayout.safeParse(l).success).toBe(true);
+    expect(l.things[0]).toMatchObject({ x: 8, y: 1, w: 4, color: "#abcdef" });
+    expect(l.things[1]).toMatchObject({ x: 12, y: 0, w: 3 });
+    expect(l.openings).toEqual([{ kind: "window", x1: 3, y1: 0, x2: 6, y2: 0 }]);
+    // Resizing the room carries its contents along without stretching them.
+    expect(things({ ...rooms[0]!, x: 0, y: 0, w: 24 })[0]).toMatchObject({ x: 18, w: 4 });
   });
 });
 
-describe("room photos", () => {
-  const photos = [1, 2, 3, 4].map((n) => ({ id: `p${n}`, width: 1000, height: 500 }));
-  const seen = (name: string, nums: number[], o: Partial<PhotoReading["rooms"][number]> = {}): PhotoReading["rooms"][number] =>
-    ({ name, existing: null, type: "living", level: 0, photos: nums, width_ft: 15, depth_ft: 12, floor_color: "#AA8866", wall_color: "beige", floor_material: null, connects_to: [], ...o });
+describe("photos", () => {
   const box = { x1: 400, y1: 100, x2: 600, y2: 300 };
-
-  it("checks everything the reader says", () => {
-    const f = checkPhotos({
-      rooms: [seen("Living Room", [1, 9, 2]), seen("Copy", [2])],
-      appliances: [{ kind: "refrigerator", name: "Fridge", brand: null, photo: 1, box }, { kind: "furnace", name: "Ghost", brand: null, photo: 7, box }, { kind: "windows", name: "Window", brand: null, photo: 1, box }],
-      unusable: [3],
-    }, photos);
-    expect(f.rooms).toHaveLength(1);
+  it("checks everything the reader says, and never keeps a picture of a person", () => {
+    const f = found([raw("Living Room", rect(0, 0, 9, 9), { photos: [1, 9, 2, 4], floor_color: "#AA8866", wall_color: "beige" }), raw("Copy", rect(9, 0, 18, 9), { photos: [2] })], {
+      appliances: [{ kind: "refrigerator", name: "Fridge", brand: null, room: "living room", photo: 1, box }, { kind: "furnace", name: "Ghost", brand: null, room: "Living Room", photo: 7, box }, { kind: "windows", name: "Window", brand: null, room: "Living Room", photo: 1, box }],
+      people: [4], unusable: [3],
+    });
     expect(f.rooms[0]).toMatchObject({ photo_ids: ["p1", "p2"], floor_color: "#aa8866", wall_color: null });
-    expect(f.appliances).toEqual([{ kind: "refrigerator", name: "Fridge", brand: null, photo_id: "p1", x: 0.5, y: 0.4 }]);
-    expect(f.loose).toEqual(["p3", "p4"]);
+    expect(f.rooms[1]!.photo_ids).toEqual([]);
+    expect(f.appliances).toEqual([{ kind: "refrigerator", name: "Fridge", brand: null, room: 0, photo_id: "p1", x: 0.5, y: 0.4 }]);
+    // A dark photo someone chose is offered back. A dark still from a video is not.
+    expect(f).toMatchObject({ loose: ["p3"], people: 1 });
+    expect(found([raw("Den", rect(0, 0, 9, 9), { photos: [1, 2, 4] })], { unusable: [3] }, pics, true).loose).toEqual([]);
   });
 
-  it("matches photos to rooms on the plan and adds the rest beside them", () => {
-    const base = [room("kitchen", 12, 14, { name: "Kitchen", at: { x: 0, y: 0 }, estimated: false })];
-    const f = checkPhotos({ rooms: [seen("Cooking area", [1], { existing: "kitchen" }), seen("Den", [2], { connects_to: ["Cooking area"] })], appliances: [], unusable: [] }, photos);
-    const placed = layout(addPhotos(base, f));
-    expect(placed[0]).toMatchObject({ name: "Kitchen", x: 0, y: 0, w: 12, photo_ids: ["p1"], floor_color: "#aa8866", estimated: false });
-    expect(placed[1]).toMatchObject({ name: "Den", estimated: true, connects: ["kitchen"] });
-    expect(clear(placed)).toBe(true);
+  it("matches rooms already on the plan and lines new ones up with them", () => {
+    const base = [room("kitchen", 12, 14, { name: "Kitchen", at: { x: 0, y: 3 }, estimated: false })];
+    const f = found([raw("Cooking area", rect(20, 0, 32, 14), { existing: "kitchen", photos: [1], floor_color: "#aa8866" }), raw("Den", rect(10, 0, 20, 14), { photos: [2] })]);
+    const placed = layout(assemble(base, f).rooms);
+    expect(placed[0]).toMatchObject({ name: "Kitchen", x: 10, y: 3, w: 12, d: 14, photo_ids: ["p1"], floor_color: "#aa8866", estimated: false });
+    expect(placed[1]).toMatchObject({ name: "Den", x: 0, y: 3, estimated: true });
   });
+});
+
+it("writes sizes the way people say them", () => {
+  expect([feet(12), feet(12.5), feet(0.99), feet(5.999)]).toEqual(["12′", "12′ 6″", "1′", "6′"]);
 });
 
 describe("arranging rooms without a plan", () => {
-  it("never overlaps, stays compact, and puts connected rooms together", () => {
+  it("never overlaps and stays compact", () => {
     const rooms = [
-      room("living", 20, 15, { connects: ["kitchen", "hall"] }), room("kitchen", 14, 12), room("hall", 4, 14, { connects: ["bed1", "bed2", "bath"] }),
+      room("living", 20, 15, {}), room("kitchen", 14, 12), room("hall", 4, 14, {}),
       room("bed1", 14, 13), room("bed2", 11, 11), room("bath", 8, 6), room("up", 12, 12, { floor: 1 }),
     ];
     const placed = layout(rooms);
@@ -107,8 +122,6 @@ describe("arranging rooms without a plan", () => {
     const main = placed.filter((r) => r.floor === 0);
     const W = Math.max(...main.map((r) => r.x + r.w)), D = Math.max(...main.map((r) => r.y + r.d));
     expect(W * D).toBeLessThan(main.reduce((s, r) => s + r.w * r.d, 0) * 1.8);
-    const [l, k] = [placed[0]!, placed[1]!];
-    expect(l.x + l.w === k.x || k.x + k.w === l.x || l.y + l.d === k.y || k.y + k.d === l.y).toBe(true);
   });
 
   it("leaves rooms already in the house exactly where they are", () => {

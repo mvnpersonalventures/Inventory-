@@ -127,7 +127,15 @@ begin
   delete from household_members where user_id = a; delete from households where id = ha;
   assert exists (select 1 from household_members where user_id = a) and exists (select 1 from households where id = ha), 'the app was bypassed';
 
+  -- A room's shape and furniture are saved, and survive a reading that skips that room.
   select id into other from areas where household_id = ha and name = 'Kitchen';
+  perform save_house(ha, jsonb_build_object('areas', jsonb_build_array(jsonb_build_object('id', other, 'name', 'Kitchen', 'icon', 'box', 'kind', 'room', 'sort_order', 0,
+    'floor', 0, 'x', 0, 'y', 0, 'w', 12.5, 'd', 9, 'size_estimated', true, 'layout', '{"w":12.5,"things":[]}'::jsonb)), 'photos', '[]'::jsonb, 'assets', '[]'::jsonb, 'pins', '[]'::jsonb, 'tasks', '[]'::jsonb));
+  assert (select w = 12.5 and layout->>'w' = '12.5' from areas where id = other), 'layout or half foot lost';
+  perform save_house(ha, jsonb_build_object('areas', jsonb_build_array(jsonb_build_object('id', other, 'name', 'Kitchen', 'icon', 'box', 'kind', 'room', 'sort_order', 0,
+    'floor', 0, 'x', 0, 'y', 0, 'w', 12.5, 'd', 9, 'size_estimated', true, 'layout', null)), 'photos', '[]'::jsonb, 'assets', '[]'::jsonb, 'pins', '[]'::jsonb, 'tasks', '[]'::jsonb));
+  assert (select layout is not null from areas where id = other), 'layout wiped by a reading without one';
+  assert pg_temp.refuses(format('update areas set layout = ''[]'' where id = %L', other)), 'layout of the wrong shape accepted';
   insert into areas (id, household_id, name) values (old_room, ha, 'Old den');
   insert into items (household_id, area_id, name) values (ha, old_room, 'Lamp') returning id into thing;
   assert pg_temp.refuses(format('select delete_area(%L, %L)', old_room, theirs)), 'things moved into B''s home';

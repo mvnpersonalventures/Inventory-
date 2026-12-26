@@ -67,6 +67,17 @@ const kinds = {
       { title: "Professional tune-up", days: 365, minutes: 30, cost: 150 },
     ],
   },
+  boiler: {
+    label: "Boiler", life: 20, cost: 8000, impact: "high",
+    maintenance: [
+      { title: "Check the pressure gauge", days: 91, minutes: 5, cost: 0 },
+      { title: "Professional service", days: 365, minutes: 30, cost: 200 },
+    ],
+  },
+  radiators: {
+    label: "Radiators", life: 50, cost: 4000, impact: "medium",
+    maintenance: [{ title: "Bleed or check valves before winter", days: 365, minutes: 45, cost: 5, supplies: "Radiator key" }],
+  },
   air_conditioner: {
     label: "Central air conditioner", life: 15, cost: 6000, impact: "high",
     maintenance: [

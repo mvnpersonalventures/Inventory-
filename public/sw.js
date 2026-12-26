@@ -26,7 +26,14 @@ async function remember(cacheName, request, response, startedIn = session) {
   return response;
 }
 
+async function keep(assets) {
+  const cache = await caches.open(STATIC);
+  await Promise.allSettled(assets.map(async (a) => (await cache.match(a)) || cache.add(a)));
+}
+
 self.addEventListener("message", (event) => {
+  // Code a page loads later, like the 3D house, isn't named in its HTML.
+  if (Array.isArray(event.data?.keep)) event.waitUntil(keep(event.data.keep.filter((p) => typeof p === "string" && p.startsWith("/_next/static/"))));
   if (event.data === "signed-out") {
     session++;
     event.waitUntil(caches.delete(PAGES));
@@ -39,8 +46,7 @@ self.addEventListener("message", (event) => {
     await remember(PAGES, path, response, startedIn);
     // The page is no use offline without the scripts and styles it names.
     const assets = [...new Set(html.match(/\/_next\/static\/[^"'\\ )]+/g) ?? [])];
-    const cache = await caches.open(STATIC);
-    await Promise.allSettled(assets.map(async (a) => (await cache.match(a)) || cache.add(a)));
+    await keep(assets);
   })));
 });
 

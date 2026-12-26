@@ -12,7 +12,7 @@ export default async function AddPhotosPage({ searchParams }: { searchParams: Pr
   const { areas } = await loadHome(db, household.household_id, today);
   const known = areas.flatMap((a): DraftRoom[] => (a.floor === null || a.x === null || a.y === null || a.w === null || a.d === null || a.kind === "storage" ? [] : [{
     key: a.id, area_id: a.id, name: a.name, icon: a.icon, kind: a.kind, floor: a.floor, w: a.w, d: a.d, at: { x: a.x, y: a.y }, estimated: a.size_estimated,
-    floor_color: a.floor_color, wall_color: a.wall_color, floor_material: a.floor_material, photo_ids: [], connects: [],
+    floor_color: a.floor_color, wall_color: a.wall_color, floor_material: a.floor_material, photo_ids: [], layout: a.layout,
   }]));
   if (known.length === 0) redirect("/house");
   const only = known.find((r) => r.key === room);

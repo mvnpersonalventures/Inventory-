@@ -17,7 +17,7 @@ export function toView(home: Home, today: string): { rooms: ViewRoom[]; hasAttic
     const assetIds = new Set(assets.map((x) => x.id));
     const tasks = home.tasks.filter((t) => (t.area_id && inside.has(t.area_id)) || (t.asset_id && assetIds.has(t.asset_id)));
     const objects = assets.map((x) => ({
-      id: x.id,
+      id: x.id, kind: x.kind, name: x.name,
       tall: ["refrigerator", "water_heater", "furnace", "heat_pump"].includes(x.kind),
       status: worst([
         x.forecast?.level === "high" ? "late" : x.forecast?.level === "watch" ? "due" : "ok",
@@ -29,7 +29,8 @@ export function toView(home: Home, today: string): { rooms: ViewRoom[]; hasAttic
     const due = tasks.filter((t) => t.next_due_on >= today && t.next_due_on <= soon).length;
     const photo = home.photos.find((p) => p.area_id === a.id);
     return [{
-      look: a.floor_color || a.wall_color || photo ? { floor: a.floor_color, wall: a.wall_color, photo: photo ? `/api/photos/${photo.id}?small` : null } : undefined,
+      layout: a.layout, estimated: a.size_estimated,
+      look: a.floor_color || a.wall_color || photo || a.layout ? { floor: a.floor_color, wall: a.wall_color, material: a.floor_material, photo: photo ? `/api/photos/${photo.id}?small` : null } : undefined,
       id: a.id, name: a.name, floor: a.floor, x: a.x, y: a.y, w: a.w, d: a.d, objects, status,
       note: [late && `${late} overdue`, due && `${due} due soon`].filter(Boolean).join(", ") || null,
     }];

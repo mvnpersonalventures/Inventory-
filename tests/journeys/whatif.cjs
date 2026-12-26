@@ -3,7 +3,7 @@ const S=process.env.S; let n=0,bad=0; const ok=(c,m)=>{n++; if(!c)bad++; console
 const sql=(q)=>cp.execFileSync('psql',['-h','/var/run/postgresql','-p','5544','-U','postgres','-d','app','-Atc',q]).toString().trim();
 const U='http://localhost:3000'; const day=(o)=>new Date(Date.now()+o*864e5).toISOString().slice(0,10);
 (async()=>{
- const b=await chromium.launch(); const errs=[];
+ const b=await chromium.launch({args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]}); const errs=[];
  const phone=async()=>{const c=await b.newContext({...devices['Pixel 7'],timezoneId:'UTC'});const p=await c.newPage();p.setDefaultTimeout(8000);p.on('pageerror',e=>errs.push('pageerror '+e.message));p.on('dialog',d=>d.accept());return {c,p}};
  const code=async(p,e)=>{await p.fill('#email',e);await p.click('text=Email me a code');await p.fill('#code','123456');await p.click('button:has-text("Sign in")')};
  const call=(p,m,u,d)=>p.evaluate(async([m,u,d])=>{const r=await fetch(u,{method:m,headers:{'content-type':'application/json'},body:d&&JSON.stringify(d)});return {s:r.status,j:await r.json().catch(()=>null)}},[m,u,d]);
@@ -13,7 +13,7 @@ const U='http://localhost:3000'; const day=(o)=>new Date(Date.now()+o*864e5).toI
  await p.waitForURL('**/onboarding'); await p.fill('#name','Elm Street'); await p.click('text=Continue'); await p.waitForURL('**/house');
  // photos read, then the app is closed
  const draw=await (await b.newContext({viewport:{width:1200,height:900}})).newPage(); await draw.setContent('<body style="margin:0;background:#b98a5a"><div style="height:600px;background:#dfe6e0"></div>'); const jpg=await draw.screenshot({type:'jpeg'});
- await p.locator('input[multiple]').first().setInputFiles([1,2,3,4,5].map(i=>({name:i+'.jpg',mimeType:'image/jpeg',buffer:jpg}))); await p.waitForSelector('text=5 of 24'); await p.click('button:has-text("Build my house")'); await p.waitForSelector("text=Here's your house",{timeout:20000});
+ await p.locator('input[multiple]').first().setInputFiles([1,2,3,4,5].map(i=>({name:i+'.jpg',mimeType:'image/jpeg',buffer:jpg}))); await p.waitForSelector('[aria-label="Remove room photo 5"]'); await p.click('button:has-text("Build my house")'); await p.waitForSelector("text=Here's your house",{timeout:20000});
  await p.click('button.row:has-text("Bedroom")'); await p.fill('#r-name','Nursery'); await p.click('dialog button:has-text("Done")'); await p.waitForTimeout(150);
  await p.goto('about:blank'); await p.goto(U+'/house'); await p.waitForSelector("text=Here's your house"); ok(await p.locator('button.row:has-text("Nursery")').count()===1,'closing the app keeps the reading and corrections'); await p.waitForTimeout(500); ok(await p.locator('button.row img').first().evaluate(i=>i.naturalWidth>0),'photos still show after resuming');
  await p.click('text=Save my house'); await p.waitForURL(U+'/'); ok(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('house-draft')).length)===0,'draft cleared once saved');

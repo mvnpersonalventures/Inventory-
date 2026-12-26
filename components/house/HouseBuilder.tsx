@@ -3,27 +3,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronRight, Images, Map as MapIcon, X } from "lucide-react";
-import { HouseView, type ViewRoom } from "@/components/house/HouseView";
+import { Camera, ChevronRight, Images, Map as MapIcon, Video, X } from "lucide-react";
+import { House3D } from "@/components/house/House3D";
+import type { ViewRoom } from "@/components/house/HouseView";
 import { Sheet } from "@/components/ui/Sheet";
 import { api, messageOf } from "@/lib/client";
 import { floorName } from "@/lib/home/layout";
-import { addPhotos, layout, planRooms, type DraftRoom, type KnownWidth } from "@/lib/house/draft";
-import type { PhotoFindings, PlanReading } from "@/lib/house/reading";
+import { assemble, layout, type DraftRoom, type KnownWidth } from "@/lib/house/draft";
+import type { HouseFindings } from "@/lib/house/reading";
 import { loadDraft, saveDraft } from "@/lib/house/saved-draft";
+import { feet } from "@/lib/house/space";
 import { preparePhoto } from "@/lib/photo";
 import { MAX_PLANS, MAX_ROOM_PHOTOS } from "@/lib/schemas/house";
 import { cn } from "@/lib/utils";
+import { asPhoto, stillsFrom } from "@/lib/video";
 
+/** More than this adds waiting, not detail. */
+const MAX_STILLS = 36;
 type Kind = "room" | "plan";
 /** Photos from a resumed draft are already uploaded, so they have no files. */
-type Picked = { key: string; kind: Kind; preview: string; photo?: File; thumb?: File };
+type Picked = { key: string; kind: Kind; /** A still from a video. */ film?: boolean; preview: string; photo?: File; thumb?: File };
 type Edit = { name?: string; floor?: number; w?: number; d?: number; out?: boolean };
 type Choices = { measured: KnownWidth | null; edits: Record<string, Edit>; moved: Record<string, string>; off: number[] };
-type Result = { plan: PlanReading | null; found: PhotoFindings | null };
 
 /**
- * Builds or extends the house from room photos, floor plans, or both.
+ * Builds or extends the house from a walkthrough video, photos, floor plans, or a mix.
  * `known` are rooms already on the plan. `only` limits the photos to one room.
  */
 export function HouseBuilder({ homeId, known, only }: { homeId: string; known: DraftRoom[]; only?: { id: string; name: string } }) {
@@ -32,27 +36,25 @@ export function HouseBuilder({ homeId, known, only }: { homeId: string; known: D
   const [sqft, setSqft] = useState("");
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<HouseFindings | null>(null);
   // Kept between tries, so a retry never uploads or pays for the same thing twice.
   const uploaded = useRef(new Map<string, string>());
-  const planRead = useRef<{ key: string; reading: PlanReading } | null>(null);
 
-  const draftKey = `${homeId}:${only?.id ?? "house"}`;
+  const draftKey = `v2:${homeId}:${only?.id ?? "house"}`;
   const [choices, setChoices] = useState<Choices | undefined>();
 
   // After mounting, because the server can't know what this phone has saved.
   useEffect(() => {
-    const draft = loadDraft<Result, Choices>(draftKey);
+    const draft = loadDraft<HouseFindings, Choices>(draftKey);
     if (!draft) return;
     for (const p of draft.photos) uploaded.current.set(p.id, p.id);
-    if (draft.result.plan) planRead.current = { key: draft.photos.filter((p) => p.kind === "plan").map((p) => p.id).join(), reading: draft.result.plan };
     setPicked(draft.photos.map((p) => ({ key: p.id, kind: p.kind, preview: `/api/photos/${p.id}?small` })));
     setSqft(draft.sqft);
     setChoices(draft.review);
     setResult(draft.result);
   }, [draftKey]);
 
-  function keep(result: Result, review?: Choices) {
+  function keep(result: HouseFindings, review?: Choices) {
     saveDraft(draftKey, { at: Date.now(), sqft, result, review, photos: picked.map((p) => ({ id: uploaded.current.get(p.key)!, kind: p.kind })) });
   }
 
@@ -71,6 +73,22 @@ export function HouseBuilder({ homeId, known, only }: { homeId: string; known: D
         setPicked((p) => [...p, { key: ready.photo.name, kind, preview: URL.createObjectURL(ready.thumb), ...ready }]);
       } catch (err) { setError(messageOf(err)); }
     }
+  }
+
+  async function film(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError(null);
+    setStep("Opening your video");
+    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
+    try {
+      const stills = await stillsFrom(file, Math.min(MAX_STILLS, MAX_ROOM_PHOTOS - of("room").filter((p) => !p.film).length), (n, all) => setStep(`Picking the sharpest stills, ${n} of ${all}`));
+      const ready = await Promise.all(stills.map(asPhoto));
+      setPicked((p) => [...ready.map((r) => ({ key: r.photo.name, kind: "room" as const, film: true, preview: URL.createObjectURL(r.thumb), ...r })), ...p.filter((x) => !x.film)]);
+    } catch (err) { setError(messageOf(err)); }
+    void awake?.release().catch(() => null);
+    setStep(null);
   }
 
   function remove(p: Picked) {
@@ -98,46 +116,50 @@ export function HouseBuilder({ homeId, known, only }: { homeId: string; known: D
       }));
       const ids = (kind: Kind) => of(kind).map((p) => uploaded.current.get(p.key)!);
 
-      let plan: PlanReading | null = null;
-      if (of("plan").length) {
-        const key = ids("plan").join();
-        if (planRead.current?.key !== key) {
-          setStep("Tracing your floor plan");
-          planRead.current = { key, reading: await api<PlanReading>("/api/house/read-plan", "POST", { photo_ids: ids("plan") }) };
-        }
-        plan = planRead.current.reading;
-      }
-      let found: PhotoFindings | null = null;
-      if (of("room").length) {
-        setStep(plan ? "Matching your photos to the plan" : "Looking at your rooms");
-        const names = plan ? planRooms(plan, { sqft: area }).rooms.map((r) => r.name) : known.map((r) => r.name);
-        found = await api<PhotoFindings>("/api/house/read-photos", "POST", { photo_ids: ids("room"), rooms: names, only: only?.name ?? null });
-      }
+      setStep(only ? "Looking at your room" : "Working out where every room, door and piece of furniture goes");
+      const found = await api<HouseFindings>("/api/house/read", "POST", {
+        plan_ids: ids("plan"), photo_ids: ids("room"), film: of("room").some((p) => p.film), only: only?.name ?? null,
+        rooms: known.flatMap((r) => (r.at ? [{ name: r.name, floor: r.floor, ...r.at, w: r.w, d: r.d }] : [])),
+      });
       setChoices(undefined);
-      setResult({ plan, found });
-      keep({ plan, found });
+      setResult(found);
+      keep(found);
       window.scrollTo(0, 0);
     } catch (e) { setError(messageOf(e)); }
     void awake?.release().catch(() => null);
     setStep(null);
   }
 
+  const previews = useMemo(() => new Map(result ? picked.map((p) => [uploaded.current.get(p.key)!, p.preview]) : []), [result, picked]);
   if (result) {
-    const previews = new Map(picked.map((p) => [uploaded.current.get(p.key)!, p.preview]));
     return <Review known={known} only={only} result={result} sqft={area} previews={previews} saved={choices} onChange={(c) => keep(result, c)}
       onBack={() => { saveDraft(draftKey, null); setResult(null); }}
       onSaved={() => { saveDraft(draftKey, null); router.push(only ? `/areas/${only.id}` : "/"); router.refresh(); }} />;
   }
 
-  const rooms = of("room");
+  const rooms = of("room").filter((p) => !p.film);
+  const stills = of("room").filter((p) => p.film);
+  const full = of("room").length >= MAX_ROOM_PHOTOS;
   const plans = of("plan");
   const fresh = known.length === 0;
   return (
     <div className="space-y-6">
       <header>
         <h1>{only ? `Add photos of ${only.name}` : fresh ? "Build your house" : "Add photos"}</h1>
-        <p className="text-muted mt-1">{only ? "The app picks up its real colors and any appliances." : fresh ? "Use photos of your rooms, a floor plan, or both. Both gives the best match." : "Rooms you already have are matched. New ones are added."}</p>
+        <p className="text-muted mt-1">{only ? "The app picks up its real colors and any appliances." : fresh ? "Film a walkthrough, or use photos and floor plans. Together they give the best match." : "Rooms you already have are matched. New ones are added."}</p>
       </header>
+
+      {!only && (
+        <section className="space-y-3">
+          <div>
+            <h2>Walkthrough video</h2>
+            <p className="text-sm text-muted">Start in a hall and film every door you pass. In each room, turn slowly all the way round. Lights on, one floor at a time, two minutes at most.</p>
+          </div>
+          <Pick icon={<Video size={24} aria-hidden />} label={stills.length ? "Use a different video" : "Film or choose a video"} row accept="video/*" off={step !== null} onChange={film} />
+          {stills.length > 0 && <p className="text-sm text-muted">{stills.length} stills from your video. The video stays on your phone. Remove any stills you&apos;d rather not use.</p>}
+          <Thumbs list={stills} label="Still" small locked={step !== null} onRemove={remove} />
+        </section>
+      )}
 
       <section className="space-y-3">
         <div>
@@ -145,11 +167,11 @@ export function HouseBuilder({ homeId, known, only }: { homeId: string; known: D
           <p className="text-sm text-muted">Stand in a corner with the lights on. Two or three per room is plenty.</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Pick icon={<Camera size={24} aria-hidden />} label="Take photo" camera off={step !== null || rooms.length >= MAX_ROOM_PHOTOS} onChange={(e) => add(e, "room")} />
-          <Pick icon={<Images size={24} aria-hidden />} label="Choose photos" off={step !== null || rooms.length >= MAX_ROOM_PHOTOS} onChange={(e) => add(e, "room")} />
+          <Pick icon={<Camera size={24} aria-hidden />} label="Take photo" camera off={step !== null || full} onChange={(e) => add(e, "room")} />
+          <Pick icon={<Images size={24} aria-hidden />} label="Choose photos" off={step !== null || full} onChange={(e) => add(e, "room")} />
         </div>
         <Thumbs list={rooms} label="Room photo" locked={step !== null} onRemove={remove} />
-        {rooms.length > 0 && <p className="text-sm text-muted">{rooms.length} of {MAX_ROOM_PHOTOS} for now. You can add more later.</p>}
+        {full && <p className="text-sm text-muted">That&apos;s the most for one go. You can add more later.</p>}
       </section>
 
       {fresh && !only && (
@@ -172,28 +194,28 @@ export function HouseBuilder({ homeId, known, only }: { homeId: string; known: D
       {error && <p role="alert" className="text-danger">{error}</p>}
       <div className="space-y-2">
         <button type="button" className="btn-primary w-full min-h-12" disabled={picked.length === 0 || step !== null} onClick={read}>
-          {step ? <span role="status" className="animate-pulse">{step}…</span> : picked.length === 0 ? "Add a photo or plan to start" : only || !fresh ? "Read my photos" : "Build my house"}
+          {step ? <span role="status" className="animate-pulse">{step}…</span> : picked.length === 0 ? "Add a video, photo or plan to start" : only || !fresh ? "Read my pictures" : "Build my house"}
         </button>
-        <p className="text-sm text-muted text-center">{step ? "This can take a few minutes. Keep the app open." : "Only your household can see these. They are sent to Claude, an AI by Anthropic, to be read. You check everything before it's saved."}</p>
+        <p className="text-sm text-muted text-center">{step ? "This can take a few minutes. Keep the app open." : "Only your household can see these. They are sent to Claude, an AI by Anthropic, to be read. Pictures with people in them are left out of your house and deleted. You check everything before it's saved."}</p>
       </div>
       {fresh && !only && <Link href="/house?by=questions" className="row card justify-between font-medium">No photos handy? Answer a few questions <ChevronRight size={18} className="text-muted" aria-hidden /></Link>}
     </div>
   );
 }
 
-function Pick({ icon, label, camera, row, off, onChange }: { icon: React.ReactNode; label: string; camera?: boolean; row?: boolean; off: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
+function Pick({ icon, label, camera, row, accept = "image/*", off, onChange }: { icon: React.ReactNode; label: string; camera?: boolean; row?: boolean; accept?: string; off: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <label className={cn("btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-accent", row ? "w-full min-h-14" : "min-h-24 flex-col", off && "pointer-events-none opacity-50")}>
       {icon} {label}
-      <input type="file" accept="image/*" capture={camera ? "environment" : undefined} multiple={!camera} className="sr-only" onChange={onChange} disabled={off} />
+      <input type="file" accept={accept} capture={camera ? "environment" : undefined} multiple={!camera && accept.startsWith("image")} className="sr-only" onChange={onChange} disabled={off} />
     </label>
   );
 }
 
-function Thumbs({ list, label, locked, onRemove }: { list: Picked[]; label: string; locked: boolean; onRemove: (p: Picked) => void }) {
+function Thumbs({ list, label, small, locked, onRemove }: { list: Picked[]; label: string; small?: boolean; locked: boolean; onRemove: (p: Picked) => void }) {
   if (list.length === 0) return null;
   return (
-    <ul className="grid grid-cols-4 gap-2">
+    <ul className={cn("grid gap-2", small ? "grid-cols-6" : "grid-cols-4")}>
       {list.map((p, i) => (
         <li key={p.key} className="relative">
           <Thumb src={p.preview} alt={`${label} ${i + 1}`} className="aspect-square w-full" />
@@ -212,7 +234,7 @@ function Thumb({ src, alt, className }: { src?: string; alt: string; className?:
 // ------------------------------------------------------------------- review
 
 function Review({ known, only, result, sqft, previews, saved, onChange, onBack, onSaved }: {
-  known: DraftRoom[]; only?: { id: string; name: string }; result: Result; sqft: number | null; previews: Map<string, string>; saved?: Choices; onChange: (c: Choices) => void; onBack: () => void; onSaved: () => void;
+  known: DraftRoom[]; only?: { id: string; name: string }; result: HouseFindings; sqft: number | null; previews: Map<string, string>; saved?: Choices; onChange: (c: Choices) => void; onBack: () => void; onSaved: () => void;
 }) {
   const [measured, setMeasured] = useState<KnownWidth | null>(saved?.measured ?? null);
   const [edits, setEdits] = useState<Record<string, Edit>>(saved?.edits ?? {});
@@ -227,9 +249,8 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
   useEffect(() => { report.current({ measured, edits, moved, off: [...off] }); }, [measured, edits, moved, off]);
 
   const { rooms, all, scale } = useMemo(() => {
-    const plan = result.plan ? planRooms(result.plan, { sqft, known: measured }) : null;
-    const base = [...known, ...(plan?.rooms ?? [])];
-    const all = (result.found ? addPhotos(base, result.found) : base).map((r): DraftRoom => {
+    const { rooms: found, scale } = assemble(known, result, { sqft, measured });
+    const all = found.map((r): DraftRoom => {
       const e = edits[r.key] ?? {};
       const resized = e.w !== undefined || e.d !== undefined;
       return {
@@ -238,35 +259,39 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
         photo_ids: [...r.photo_ids.filter((p) => (moved[p] ?? r.key) === r.key), ...Object.keys(moved).filter((p) => moved[p] === r.key && !r.photo_ids.includes(p))],
       };
     });
-    return { all, rooms: layout(all.filter((r) => !edits[r.key]?.out)), scale: plan?.scale ?? null };
+    return { all, rooms: layout(all.filter((r) => !edits[r.key]?.out)), scale };
   }, [known, result, sqft, measured, edits, moved]);
 
   const edit = (key: string, patch: Edit) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...patch } }));
   const top = Math.max(0, ...rooms.map((r) => r.floor));
   const hasAttic = rooms.some((r) => r.floor === top && r.name === "Attic");
   const shown = rooms.filter((r) => !r.area_id || r.photo_ids.length > 0);
+  // Rooms already saved can shift over to make space for one found beside them.
+  const shifted = rooms.filter((r) => !shown.includes(r) && known.some((k) => k.key === r.key && (k.at?.x !== r.x || k.at?.y !== r.y)));
   const dropped = all.filter((r) => edits[r.key]?.out);
   const inRooms = new Set(rooms.flatMap((r) => r.photo_ids));
-  const loose = (result.found ? [...result.found.loose, ...result.found.rooms.flatMap((r) => r.photo_ids)] : []).filter((p) => !inRooms.has(p));
-  const appliances = (result.found?.appliances ?? []).map((a, i) => ({ ...a, i }));
+  const loose = [...result.loose, ...result.rooms.flatMap((r) => r.photo_ids)].filter((p) => !inRooms.has(p));
+  const appliances = result.appliances.map((a, i) => ({ ...a, i }));
   const inRoom = (r: DraftRoom) => appliances.filter((a) => r.photo_ids.includes(a.photo_id));
   const keep = shown.flatMap(inRoom).filter((a) => !off.has(a.i)).length;
   const current = rooms.find((r) => r.key === open);
 
-  const view: ViewRoom[] = rooms.map((r) => ({
-    id: r.key, name: r.name, floor: r.floor, x: r.x, y: r.y, w: r.w, d: r.d, status: "ok", note: null,
-    objects: inRoom(r).filter((a) => !off.has(a.i)).map((a) => ({ id: String(a.i), tall: ["refrigerator", "water_heater", "furnace", "heat_pump"].includes(a.kind), status: "ok" as const })),
-    look: r.floor_color || r.wall_color || r.photo_ids.length ? { floor: r.floor_color, wall: r.wall_color, photo: previews.get(r.photo_ids[0] ?? "") ?? null } : undefined,
-  }));
+  const view: ViewRoom[] = useMemo(() => rooms.map((r) => ({
+    id: r.key, name: r.name, floor: r.floor, x: r.x, y: r.y, w: r.w, d: r.d, status: "ok", note: null, layout: r.layout, estimated: r.estimated,
+    objects: inRoom(r).filter((a) => !off.has(a.i)).map((a) => ({ id: String(a.i), kind: a.kind, name: a.name, tall: ["refrigerator", "water_heater", "furnace", "heat_pump"].includes(a.kind), status: "ok" as const })),
+    look: r.floor_color || r.wall_color || r.photo_ids.length || r.layout ? { floor: r.floor_color, wall: r.wall_color, material: r.floor_material, photo: previews.get(r.photo_ids[0] ?? "") ?? null } : undefined,
+    // `inRoom` only reads `result`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [rooms, off, previews, result]);
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
       await api("/api/house/build", "POST", {
-        rooms: shown.map((r) => ({
+        rooms: [...shown, ...shifted].map((r) => ({
           area_id: r.area_id, name: r.name, icon: r.icon, kind: r.kind, geometry: { floor: r.floor, x: r.x, y: r.y, w: r.w, d: r.d }, size_estimated: r.estimated,
-          floor_color: r.floor_color, wall_color: r.wall_color, floor_material: r.floor_material, photo_ids: r.photo_ids,
+          floor_color: r.floor_color, wall_color: r.wall_color, floor_material: r.floor_material, layout: r.layout, photo_ids: r.photo_ids,
           appliances: inRoom(r).filter((a) => !off.has(a.i)).map(({ kind, name, brand, photo_id, x, y }) => ({ kind, name, brand, photo_id, x, y })),
         })),
       });
@@ -278,14 +303,14 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
     <div className="space-y-6">
       <header>
         <h1>{only ? "Check what was found" : known.length ? "Check the changes" : "Here's your house"}</h1>
-        <p className="text-muted mt-1">Tap a room to fix its name, size or photos. Nothing is saved yet.</p>
+        <p className="text-muted mt-1">Drag to look around. Tap a room to see inside and check its size. Nothing is saved yet.</p>
       </header>
-      {rooms.length > 0 && <HouseView rooms={view} hasAttic={hasAttic} onOpen={setOpen} />}
+      {rooms.length > 0 && <House3D rooms={view} hasAttic={hasAttic} onOpen={setOpen} />}
 
-      {(scale === "guess" || scale === "sqft") && !measured && (
-        <Measure rooms={result.plan!.rooms.map((r, i) => ({ i, name: r.name }))} sure={scale === "sqft"} onSet={setMeasured} />
+      {(scale === "guess" || scale === "sqft") && !measured && !known.length && result.rooms.length > 0 && (
+        <Measure rooms={result.rooms.map((r, i) => ({ i, name: r.name }))} sure={scale === "sqft"} onSet={setMeasured} />
       )}
-      {measured && <p className="card text-sm">Sized from your measurement of {result.plan!.rooms[measured.room]!.name}. <button type="button" className="font-medium text-accent underline" onClick={() => setMeasured(null)}>Undo</button></p>}
+      {measured && <p className="card text-sm">Sized from your measurement of {result.rooms[measured.room]!.name}. <button type="button" className="font-medium text-accent underline" onClick={() => setMeasured(null)}>Undo</button></p>}
 
       <section className="space-y-2">
         <h2>{shown.length} {shown.length === 1 ? "room" : "rooms"}{keep > 0 && `, ${keep} ${keep === 1 ? "appliance" : "appliances"}`}</h2>
@@ -298,7 +323,7 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
                   {r.photo_ids.length > 0 && <Thumb src={previews.get(r.photo_ids[0]!)} alt="" className="size-12 shrink-0" />}
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{r.name}</span>
-                    <span className="block text-sm text-muted">{[floorName(r.floor, top, hasAttic), `${r.estimated ? "about " : ""}${r.w} × ${r.d} ft`, kit.map((a) => a.name).join(", ")].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-sm text-muted">{[floorName(r.floor, top, hasAttic), `${r.estimated ? "about " : ""}${feet(r.w)} × ${feet(r.d)}`, kit.map((a) => a.name).join(", ")].filter(Boolean).join(" · ")}</span>
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />
                 </button>
@@ -307,7 +332,8 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
           })}
         </ul>
         {dropped.map((r) => <p key={r.key} className="text-sm text-muted">{r.name} left out. <button type="button" className="font-medium text-accent underline" onClick={() => edit(r.key, { out: false })}>Put it back</button></p>)}
-        {shown.some((r) => r.estimated) && <p className="text-sm text-muted">Sizes marked &ldquo;about&rdquo; are estimates. {result.plan ? "" : "Where rooms sit is also a guess without a floor plan, and you can drag them into place next."}</p>}
+        {result.people > 0 && <p className="text-sm text-muted">{result.people} {result.people === 1 ? "picture shows" : "pictures show"} a person, so {result.people === 1 ? "it was" : "they were"} left out and will be deleted.</p>}
+        {shown.some((r) => r.estimated) && <p className="text-sm text-muted">Sizes marked &ldquo;about&rdquo; are estimates. Measure one room above to correct them all, and drag rooms on the floor plan once it&apos;s saved.</p>}
       </section>
 
       {loose.length > 0 && (
@@ -338,7 +364,7 @@ function Review({ known, only, result, sqft, previews, saved, onChange, onBack, 
                 <input id="r-name" className="input" maxLength={40} defaultValue={current.name} onChange={(e) => { if (e.target.value.trim()) edit(current.key, { name: e.target.value.trim() }); }} /></div>
               {(["w", "d"] as const).map((k) => (
                 <div key={k}><label className="label" htmlFor={`r-${k}`}>{k === "w" ? "Width (ft)" : "Depth (ft)"}</label>
-                  <input id={`r-${k}`} className="input" type="number" inputMode="numeric" min={3} max={200} defaultValue={current[k]} onChange={(e) => { const v = Math.round(Number(e.target.value)); if (v >= 3 && v <= 200) edit(current.key, { [k]: v }); }} /></div>
+                  <input id={`r-${k}`} className="input" type="number" inputMode="decimal" step={0.5} min={2} max={200} defaultValue={current[k]} onChange={(e) => { const v = Math.round(Number(e.target.value) * 2) / 2; if (v >= 2 && v <= 200) edit(current.key, { [k]: v }); }} /></div>
               ))}
               <div className="col-span-2"><label className="label" htmlFor="r-floor">Floor</label>
                 <select id="r-floor" className="input" value={current.floor} onChange={(e) => edit(current.key, { floor: Number(e.target.value) })}>
@@ -393,10 +419,10 @@ function RoomSelect({ label, rooms, value, empty, onChange }: { label: string; r
 function Measure({ rooms, sure, onSet }: { rooms: { i: number; name: string }[]; sure: boolean; onSet: (k: KnownWidth) => void }) {
   return (
     <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); onSet({ room: Number(f.get("room")), feet: Number(f.get("feet")) }); }}>
-      <p><span className="font-semibold">Measure one room to size them all.</span> <span className="text-muted">{sure ? "Sizes come from your square footage." : "This plan has no measurements, so sizes are a guess."}</span></p>
+      <p><span className="font-semibold">Measure one room to size them all.</span> <span className="text-muted">{sure ? "Sizes come from your square footage." : "Sizes are judged from the pictures for now."}</span></p>
       <div className="flex gap-2">
         <select name="room" aria-label="Room you measured" className="input">{rooms.map((r) => <option key={r.i} value={r.i}>{r.name}</option>)}</select>
-        <input name="feet" aria-label="Width in feet, left to right on the plan" className="input w-28 shrink-0" type="number" inputMode="decimal" step="any" min={3} max={150} required placeholder="Feet wide" />
+        <input name="feet" aria-label="Width in feet, left to right on the floor plan" className="input w-28 shrink-0" type="number" inputMode="decimal" step="any" min={3} max={150} required placeholder="Feet wide" />
         <button className="btn-secondary shrink-0">Set</button>
       </div>
     </form>

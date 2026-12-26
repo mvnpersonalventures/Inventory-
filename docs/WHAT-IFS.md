@@ -16,6 +16,11 @@ Situations real people run into, and what the app does. Check new features again
 | I have neither handy | Answer a few questions instead |
 | the app closes after my photos are read | The result and corrections are still there for 20 hours |
 | the upload fails halfway | Try again. Nothing uploads twice |
+| I'd rather film than take photos | Film one floor. The phone picks the sharpest stills and the video never leaves it |
+| someone walks through the picture | Pictures with people in them are left out and deleted |
+| a photo is too dark to read | It is shown so you can place it yourself or leave it out |
+| the furniture is in the wrong place, or I move it | Open the room, tap it, then move, turn or remove it |
+| my phone can't show 3D | It gets a simpler drawing of the house |
 | it gets a room wrong | Fix it before anything is saved, or later in the editor |
 | I photograph the same room again | Its appliances aren't added twice |
 | **Every day** | |
@@ -44,7 +49,7 @@ Situations real people run into, and what the app does. Check new features again
 | I want to know whose job it is | Assign to-dos to a person |
 | a sitter or tenant should see but not change things | View-only guests |
 | I want the manual, receipt or warranty with the appliance | Attach photos and files |
-| my rooms aren't rectangles, or I need doors and stairs | House editor, phase 2 |
+| I want to draw an odd-shaped room or add a door by hand | House editor, phase 2 |
 | reminders come at a bad hour | Choose the time |
 | I want to restore an old deletion | Recently deleted, for 30 days |
 | **Later** | |

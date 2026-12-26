@@ -3,6 +3,8 @@
 // is provisioned:
 //   npx supabase gen types typescript --project-id <id> > lib/supabase/types.ts
 
+import type { RoomLayout } from "@/lib/house/space";
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type AreaKind = "room" | "outdoor" | "storage";
@@ -29,9 +31,9 @@ export type Database = {
         Relationships: [];
       };
       areas: {
-        Row: { size_estimated: boolean; floor_color: string | null; wall_color: string | null; floor_material: string | null; kind: AreaKind; parent_id: string | null; floor: number | null; x: number | null; y: number | null; w: number | null; d: number | null; id: string; household_id: string; name: string; icon: string; color: string; sort_order: number; is_default: boolean; created_at: string; updated_at: string };
-        Insert: { size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id: string; name: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
-        Update: { size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id?: string; name?: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
+        Row: { layout: RoomLayout | null; size_estimated: boolean; floor_color: string | null; wall_color: string | null; floor_material: string | null; kind: AreaKind; parent_id: string | null; floor: number | null; x: number | null; y: number | null; w: number | null; d: number | null; id: string; household_id: string; name: string; icon: string; color: string; sort_order: number; is_default: boolean; created_at: string; updated_at: string };
+        Insert: { layout?: RoomLayout | null; size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id: string; name: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
+        Update: { layout?: RoomLayout | null; size_estimated?: boolean; floor_color?: string | null; wall_color?: string | null; floor_material?: string | null; kind?: AreaKind; parent_id?: string | null; floor?: number | null; x?: number | null; y?: number | null; w?: number | null; d?: number | null; id?: string; household_id?: string; name?: string; icon?: string; color?: string; sort_order?: number; is_default?: boolean; created_at?: string; updated_at?: string };
         Relationships: [];
       };
       categories: {

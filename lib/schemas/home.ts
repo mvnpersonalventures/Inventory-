@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ASSET_KINDS } from "@/lib/home/catalog";
+import { RoomLayout } from "@/lib/house/space";
 
 const date = z.string().date();
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -28,10 +29,11 @@ export const HouseSpec = z.object({
 
 export const Geometry = z.object({
   floor: z.number().int().min(-2).max(6),
-  x: z.number().int().min(0).max(500),
-  y: z.number().int().min(0).max(500),
-  w: z.number().int().min(2).max(200),
-  d: z.number().int().min(2).max(200),
+  // Half-foot steps.
+  x: z.number().multipleOf(0.5).min(0).max(500),
+  y: z.number().multipleOf(0.5).min(0).max(500),
+  w: z.number().multipleOf(0.5).min(2).max(200),
+  d: z.number().multipleOf(0.5).min(2).max(200),
 });
 
 export const AreaCreate = z.object({
@@ -49,6 +51,7 @@ export const AreaUpdate = z.object({
   size_estimated: z.boolean().optional(),
   floor_color: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
   wall_color: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
+  layout: RoomLayout.optional(),
 });
 
 export const AssetCreate = z.object({
